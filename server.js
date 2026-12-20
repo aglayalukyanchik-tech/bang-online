@@ -6,7 +6,7 @@ const crypto = require("crypto");
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
-app.use(express.static(__dirname));
+app.use(express.static(require("path").join(__dirname, "public")));
 
 const rooms = new Map();
 const suits = ["♠", "♥", "♦", "♣"];
@@ -36,8 +36,8 @@ function dist(room,a,b){
   const alive=room.players.filter(p=>p.alive), i=alive.indexOf(a), j=alive.indexOf(b);
   let d=Math.abs(i-j); d=Math.min(d,alive.length-d);
   if(a.character==="Rose Doolan") d--; if(b.character==="Paul Regret") d++;
-  if(a.table.some(c=>c.name==="Mustang")) d++;
-  if(b.table.some(c=>c.name==="Scope")) d--;
+  if(b.table.some(c=>c.name==="Mustang")) d++;
+  if(a.table.some(c=>c.name==="Scope")) d--;
   return Math.max(1,d);
 }
 function range(p){ const w=p.table.find(c=>["Schofield","Remington","Rev. Carabine","Winchester","Volcanic"].includes(c.name)); return w ? ({Schofield:2,Remington:3,"Rev. Carabine":4,Winchester:5,Volcanic:1}[w.name]) : 1; }
@@ -47,7 +47,7 @@ function publicState(room){
 function sendRoom(room){
   for(const p of room.players){
     const sock=io.sockets.sockets.get(p.id); if(!sock) continue;
-    sock.emit("state",{...publicState(room),you:{id:p.id,name:p.name,role:p.role,character:p.character,hp:p.hp,maxHp:p.maxHp,hand:p.hand,table:p.table,alive:p.alive,isTurn:room.players[room.turn]?.id===p.id}});
+    sock.emit("state",{...publicState(room),you:{id:p.id,name:p.name,role:p.role,character:p.character,hp:p.hp,maxHp:p.maxHp,hand:p.hand,table:p.table,alive:p.alive,isTurn:room.players[room.turn]?.id===p.id,weaponRange:range(p)},distances:Object.fromEntries(room.players.filter(x=>x.alive&&x!==p).map(x=>[x.id,dist(room,p,x)]))});
   }
 }
 function log(room,msg){room.log.push(msg);}
@@ -60,7 +60,7 @@ function start(room){
     p.hand=draw(room,p.hp);
   });
   room.turn=room.players.findIndex(p=>p.role==="Sheriff");
-  log(room,"The Sheriff has entered the town. Keep your role secret.");
+  log(room,"Шериф прибыл в город. Сохраняйте свою роль в тайне.");
   return true;
 }
 function nextTurn(room){
@@ -80,17 +80,17 @@ function checkWin(room){
 }
 function eliminate(room,p,killer){
   p.alive=false; room.discard.push(...p.hand,...p.table);p.hand=[];p.table=[];
-  log(room,`${p.name} has been eliminated (${p.role}).`);
-  if(p.role==="Outlaw"&&killer){killer.hand.push(...draw(room,3));log(room,`${killer.name} draws 3 cards for eliminating an Outlaw.`);}
-  if(p.role==="Deputy"&&killer?.role==="Sheriff"){killer.hand=[];log(room,"The Sheriff eliminated a Deputy and loses all cards.");}
+  log(room,`${p.name} выбыл из игры (${({Sheriff:"Шериф",Deputy:"Помощник шерифа",Outlaw:"Бандит",Renegade:"Ренегат"}[p.role]||p.role)}).`);
+  if(p.role==="Outlaw"&&killer){killer.hand.push(...draw(room,3));log(room,`${killer.name} получает 3 карты за устранение бандита.`);}
+  if(p.role==="Deputy"&&killer?.role==="Sheriff"){killer.hand=[];log(room,"Шериф устранил помощника и сбрасывает все свои карты.");}
   checkWin(room);
 }
 function hurt(room,target,source){
-  target.hp--;log(room,`${target.name} loses 1 life.`);
+  target.hp--;log(room,`${target.name} теряет 1 жизнь.`);
   if(target.character==="Bart Cassidy"&&target.alive)target.hand.push(...draw(room,1));
   if(target.hp<=0){
     const beer=target.hand.findIndex(c=>c.name==="Beer");
-    if(beer>=0){target.hand.splice(beer,1);target.hp=1;log(room,`${target.name} uses Beer to stay alive.`);}
+    if(beer>=0){target.hand.splice(beer,1);target.hp=1;log(room,`${target.name} использует Пиво и остаётся в игре.`);}
     else eliminate(room,target,source);
   }
 }
@@ -99,68 +99,82 @@ function fail(s,msg){s.emit("errorMsg",msg);}
 io.on("connection",socket=>{
   socket.on("createRoom",({name})=>{
     const code=crypto.randomBytes(3).toString("hex").toUpperCase();
-    const room={code,host:socket.id,players:[{id:socket.id,name:String(name||"Cowboy").slice(0,18),connected:true,alive:true,hand:[],table:[]}],started:false,turn:0,log:[],deck:[],discard:[],winner:null};
+    const room={code,host:socket.id,players:[{id:socket.id,name:String(name||"Ковбой").slice(0,18),connected:true,alive:true,hand:[],table:[]}],started:false,turn:0,log:[],deck:[],discard:[],winner:null};
     rooms.set(code,room);socket.join(code);socket.emit("joined",{code});sendRoom(room);
   });
   socket.on("joinRoom",({code,name})=>{
     const room=rooms.get(String(code||"").toUpperCase());
-    if(!room)return fail(socket,"Room not found.");
-    if(room.started)return fail(socket,"The game has already started.");
-    if(room.players.length>=7)return fail(socket,"Room is full.");
+    if(!room)return fail(socket,"Комната не найдена.");
+    if(room.started)return fail(socket,"Игра уже началась.");
+    if(room.players.length>=7)return fail(socket,"В комнате уже 7 игроков.");
     if(room.players.some(p=>p.id===socket.id))return;
-    room.players.push({id:socket.id,name:String(name||"Cowboy").slice(0,18),connected:true,alive:true,hand:[],table:[]});
+    room.players.push({id:socket.id,name:String(name||"Ковбой").slice(0,18),connected:true,alive:true,hand:[],table:[]});
     socket.join(room.code);socket.emit("joined",{code:room.code});sendRoom(room);
   });
   socket.on("startGame",({code})=>{
     const r=rooms.get(code);if(!r||r.host!==socket.id)return;
-    if(!start(r)){fail(socket,"You need 4–7 players to start.");return;}sendRoom(r);
+    if(!start(r)){fail(socket,"Для начала игры нужно от 4 до 7 игроков.");return;}sendRoom(r);
   });
   socket.on("playCard",({code,cardId,targetId})=>{
     const r=rooms.get(code),p=r&&findPlayer(r,socket.id),t=r&&findPlayer(r,targetId);
-    if(!r||!p||!p.alive||r.winner||r.players[r.turn]!==p)return fail(socket,"It's not your turn.");
-    const ix=p.hand.findIndex(c=>c.id===cardId);if(ix<0)return fail(socket,"Card not in your hand.");
+    if(!r||!p||!p.alive||r.winner||r.players[r.turn]!==p)return fail(socket,"Сейчас не ваш ход.");
+    const ix=p.hand.findIndex(c=>c.id===cardId);if(ix<0)return fail(socket,"Этой карты нет у вас на руке.");
     const c=p.hand[ix];const others=r.players.filter(x=>x.alive&&x!==p);
     const remove=()=>{p.hand.splice(ix,1);r.discard.push(c);};
     if(c.name==="BANG!"){
-      if(!t||!t.alive||t===p||dist(r,p,t)>range(p))return fail(socket,"Target is out of range.");
-      if(p.bangUsed&&p.character!=="Willy the Kid"&&!p.table.some(x=>x.name==="Volcanic"))return fail(socket,"Only one BANG! per turn.");
+      if(!t||!t.alive||t===p||dist(r,p,t)>range(p))return fail(socket,"Игрок слишком далеко для выстрела.");
+      if(p.bangUsed&&p.character!=="Willy the Kid"&&!p.table.some(x=>x.name==="Volcanic"))return fail(socket,"За ход можно сыграть только одну карту БЭНГ!");
       remove();p.bangUsed=true;
       const miss=t.hand.findIndex(x=>x.name==="Missed!");
-      if(miss>=0){t.hand.splice(miss,1);r.discard.push({name:"Missed!"});log(r,`${t.name} dodges the shot.`);}
+      if(miss>=0){t.hand.splice(miss,1);r.discard.push({name:"Missed!"});log(r,`${t.name} уклоняется от выстрела.`);}
       else hurt(r,t,p);
     } else if(c.name==="Beer"){
-      if(p.hp>=p.maxHp)return fail(socket,"You're already at full health.");remove();p.hp++;log(r,`${p.name} drinks a Beer.`);
+      if(p.hp>=p.maxHp)return fail(socket,"У вас и так полное здоровье.");remove();p.hp++;log(r,`${p.name} выпивает Пиво.`);
     } else if(c.name==="Saloon"){
-      remove();r.players.filter(x=>x.alive).forEach(x=>x.hp=Math.min(x.maxHp,x.hp+1));log(r,"Everyone drinks at the Saloon.");
+      remove();r.players.filter(x=>x.alive).forEach(x=>x.hp=Math.min(x.maxHp,x.hp+1));log(r,"Все игроки восстанавливают по одной жизни в салуне.");
     } else if(c.name==="Gatling"){
-      remove();others.forEach(x=>{const m=x.hand.findIndex(y=>y.name==="Missed!");if(m>=0){x.hand.splice(m,1);r.discard.push({name:"Missed!"});}else hurt(r,x,p);});log(r,`${p.name} fires the Gatling.`);
+      remove();others.forEach(x=>{const m=x.hand.findIndex(y=>y.name==="Missed!");if(m>=0){x.hand.splice(m,1);r.discard.push({name:"Missed!"});}else hurt(r,x,p);});log(r,`${p.name} стреляет из Гатлинга.`);
     } else if(c.name==="Indians!"){
-      remove();others.forEach(x=>{const b=x.hand.findIndex(y=>y.name==="BANG!");if(b>=0){x.hand.splice(b,1);r.discard.push({name:"BANG!"});}else hurt(r,x,p);});log(r,"The Indians attack!");
+      remove();others.forEach(x=>{const b=x.hand.findIndex(y=>y.name==="BANG!");if(b>=0){x.hand.splice(b,1);r.discard.push({name:"BANG!"});}else hurt(r,x,p);});log(r,"Индейцы атакуют!");
     } else if(c.name==="Duel"){
-      if(!t||!t.alive||t===p)return fail(socket,"Choose another living player.");remove();t.duelBy=p.id;log(r,`${p.name} challenges ${t.name} to a Duel.`);
-      const b=t.hand.findIndex(x=>x.name==="BANG!");if(b>=0){t.hand.splice(b,1);r.discard.push({name:"BANG!"});log(r,`${t.name} answers the Duel.`);}else hurt(r,t,p);
+      if(!t||!t.alive||t===p)return fail(socket,"Выберите другого живого игрока.");remove();t.duelBy=p.id;log(r,`${p.name} вызывает ${t.name} на дуэль.`);
+      const b=t.hand.findIndex(x=>x.name==="BANG!");if(b>=0){t.hand.splice(b,1);r.discard.push({name:"BANG!"});log(r,`${t.name} принимает дуэль.`);}else hurt(r,t,p);
     } else if(c.name==="Panic!"||c.name==="Cat Balou"){
-      if(!t||!t.alive||t===p||dist(r,p,t)>1)return fail(socket,"Choose a player at distance 1.");
-      const pool=[...t.hand,...t.table];if(!pool.length)return fail(socket,"That player has no cards.");
+      if(!t||!t.alive||t===p||dist(r,p,t)>1)return fail(socket,"Выберите игрока на расстоянии 1.");
+      const pool=[...t.hand,...t.table];if(!pool.length)return fail(socket,"У этого игрока нет карт.");
       remove();const stolen=pool[Math.floor(Math.random()*pool.length)];const hi=t.hand.findIndex(x=>x.id===stolen.id);
       if(hi>=0){t.hand.splice(hi,1);if(c.name==="Panic!")p.hand.push(stolen);else r.discard.push(stolen);}
       else {const ti=t.table.findIndex(x=>x.id===stolen.id);t.table.splice(ti,1);if(c.name==="Panic!")p.hand.push(stolen);else r.discard.push(stolen);}
     } else if(["Barrel","Mustang","Scope","Dynamite","Jail","Schofield","Remington","Rev. Carabine","Winchester","Volcanic"].includes(c.name)){
-      if(c.name==="Dynamite"&&p.table.some(x=>x.name==="Dynamite"))return fail(socket,"You already have Dynamite.");
-      if(["Schofield","Remington","Rev. Carabine","Winchester","Volcanic"].includes(c.name)&&p.table.some(x=>["Schofield","Remington","Rev. Carabine","Winchester","Volcanic"].includes(x.name)))return fail(socket,"You already have a weapon.");
+      if(c.name==="Dynamite"&&p.table.some(x=>x.name==="Dynamite"))return fail(socket,"У вас уже есть Динамит.");
+      if(["Schofield","Remington","Rev. Carabine","Winchester","Volcanic"].includes(c.name)&&p.table.some(x=>["Schofield","Remington","Rev. Carabine","Winchester","Volcanic"].includes(x.name)))return fail(socket,"У вас уже есть оружие.");
       remove();p.table.push(c);
     } else if(c.name==="Stagecoach"||c.name==="Wells Fargo"){remove();p.hand.push(...draw(r,c.name==="Stagecoach"?2:3));}
-    else if(c.name==="Missed!"){return fail(socket,"Missed! is played when defending, not on your turn.");}
-    else return fail(socket,"This card cannot be played here.");
+    else if(c.name==="Missed!"){return fail(socket,"Промах! используется для защиты от выстрела.");}
+    else return fail(socket,"Эту карту сейчас нельзя сыграть.");
     checkWin(r);sendRoom(r);
   });
   socket.on("endTurn",({code})=>{
-    const r=rooms.get(code),p=r&&findPlayer(r,socket.id);if(!r||!p||r.players[r.turn]!==p||r.winner)return fail(socket,"It's not your turn.");
+    const r=rooms.get(code),p=r&&findPlayer(r,socket.id);if(!r||!p||r.players[r.turn]!==p||r.winner)return fail(socket,"Сейчас не ваш ход.");
     while(p.hand.length>p.hp){const c=p.hand.pop();r.discard.push(c);}
     nextTurn(r);sendRoom(r);
   });
+  socket.on("leaveRoom",({code})=>{
+    const r=rooms.get(code); if(!r)return;
+    const i=r.players.findIndex(p=>p.id===socket.id); if(i<0)return;
+    const [p]=r.players.splice(i,1); socket.leave(code);
+    log(r,`${p.name} покинул игру.`);
+    if(!r.players.length){rooms.delete(code);return;}
+    if(r.host===socket.id)r.host=r.players[0].id;
+    if(r.started && !r.winner){
+      if(i<r.turn)r.turn--;
+      else if(i===r.turn){r.turn=i-1;nextTurn(r);}
+      checkWin(r);
+    }
+    sendRoom(r);
+  });
   socket.on("disconnect",()=>{
-    for(const r of rooms.values()){const p=findPlayer(r,socket.id);if(p){p.connected=false;log(r,`${p.name} disconnected.`);sendRoom(r);}}
+    for(const r of rooms.values()){const p=findPlayer(r,socket.id);if(p){p.connected=false;log(r,`${p.name} отключился от игры.`);sendRoom(r);}}
   });
 });
 const PORT=process.env.PORT||3000;
