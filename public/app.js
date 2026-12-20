@@ -1,83 +1,24 @@
-const socket=io();
-let roomCode=null,state=null,selected=null;
+const socket=io();let roomCode=null,state=null,selected=null,token=null;
 const $=id=>document.getElementById(id);
-const cardNames={"BANG!":"БЭНГ!","Missed!":"Промах!","Beer":"Пиво","Saloon":"Салун","Duel":"Дуэль","Gatling":"Гатлинг","Indians!":"Индейцы!","Panic!":"Паника!","Cat Balou":"Кот Балу","Stagecoach":"Дилижанс","Wells Fargo":"Уэллс Фарго","Barrel":"Бочка","Mustang":"Мустанг","Scope":"Прицел","Dynamite":"Динамит","Jail":"Тюрьма","Schofield":"Шофилд","Remington":"Ремингтон","Rev. Carabine":"Карабин","Winchester":"Винчестер","Volcanic":"Вулканик"};
-const descriptions={
-"BANG!":"Выстрелите в одного живого игрока в пределах дальности вашего оружия. Цель может уклониться картой «Промах!». Обычно за ход можно сыграть только один БЭНГ!.",
-"Missed!":"Позволяет увернуться от выстрела БЭНГ!. В этой версии карта автоматически используется при защите.",
-"Beer":"Восстановите 1 единицу здоровья. Нельзя использовать, если здоровье уже максимальное.",
-"Saloon":"Все живые игроки восстанавливают по 1 единице здоровья.",
-"Duel":"Вызовите другого живого игрока на дуэль. Он должен ответить картой БЭНГ!, иначе потеряет жизнь.",
-"Gatling":"Выстрелите во всех остальных живых игроков. Каждый может защититься картой «Промах!».",
-"Indians!":"Все остальные игроки должны сбросить БЭНГ! или потерять 1 жизнь.",
-"Panic!":"Возьмите одну случайную карту у другого игрока на расстоянии 1.",
-"Cat Balou":"Заставьте другого игрока на расстоянии 1 сбросить одну случайную карту.",
-"Stagecoach":"Возьмите 2 карты из колоды.","Wells Fargo":"Возьмите 3 карты из колоды.",
-"Barrel":"Снаряжение: помогает уклоняться от выстрелов по правилам полной версии.",
-"Mustang":"Снаряжение: увеличивает расстояние, на котором вас видят другие игроки, на 1.",
-"Scope":"Снаряжение: уменьшает расстояние до других игроков на 1.",
-"Dynamite":"Опасное снаряжение. В текущей версии карта выкладывается перед вами; полный эффект ещё не реализован.",
-"Jail":"Посадите другого игрока в тюрьму. В текущей версии карта пока не реализована полностью.",
-"Schofield":"Оружие: дальность выстрела 2.","Remington":"Оружие: дальность выстрела 3.","Rev. Carabine":"Оружие: дальность выстрела 4.","Winchester":"Оружие: дальность выстрела 5.","Volcanic":"Оружие: дальность 1; позволяет стрелять несколькими картами БЭНГ! за ход."
-};
-const roleNames={Sheriff:"Шериф",Deputy:"Помощник шерифа",Outlaw:"Бандит",Renegade:"Ренегат","Sheriff's team":"Команда шерифа",Outlaws:"Бандиты"};
-function trCard(n){return cardNames[n]||n;}
-function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",3200);}
-function name(){return $("name").value.trim()||"Ковбой";}
-$("create").onclick=()=>socket.emit("createRoom",{name:name()});
-$("join").onclick=()=>socket.emit("joinRoom",{name:name(),code:$("roomCode").value.trim().toUpperCase()});
-socket.on("joined",({code})=>{roomCode=code;$("lobby").classList.add("hidden");$("game").classList.remove("hidden");$("code").textContent=code;toast("Вы в комнате! Код: "+code);});
-socket.on("errorMsg",toast);
-socket.on("state",s=>{state=s;if(selected&&!s.you.hand.some(c=>c.id===selected))selected=null;render();});
-$("start").onclick=()=>socket.emit("startGame",{code:roomCode});
-$("endTurn").onclick=()=>socket.emit("endTurn",{code:roomCode});
-$("leave").onclick=()=>{if(!roomCode)return;socket.emit("leaveRoom",{code:roomCode});roomCode=null;state=null;selected=null;$("game").classList.add("hidden");$("lobby").classList.remove("hidden");$("roomCode").value="";};
-$("cancel").onclick=()=>{selected=null;render();};
-$("confirm").onclick=()=>{
-  if(!state||!selected||!state.you.isTurn)return;
-  const card=state.you.hand.find(c=>c.id===selected);if(!card)return;
-  const needsTarget=["BANG!","Duel","Panic!","Cat Balou"].includes(card.name);
-  const targetId=$("target").value;
-  if(needsTarget&&!targetId){toast("Сначала выберите цель.");return;}
-  socket.emit("playCard",{code:roomCode,cardId:card.id,targetId});selected=null;
-};
-$("target").onchange=()=>updateConfirm();
-function updateConfirm(){
-  const c=state?.you.hand.find(x=>x.id===selected);const needs=!!c&&["BANG!","Duel","Panic!","Cat Balou"].includes(c.name);
-  $("confirm").disabled=!state?.you.isTurn||!c||!!state?.winner||(needs&&!$("target").value);
-  $("cancel").disabled=!selected;
-}
-function render(){
- if(!state)return;
- const you=state.you;
- $("start").classList.toggle("hidden",state.started||state.host!==you.id);
- const status=state.winner?`ИГРА ОКОНЧЕНА — победа: ${roleNames[state.winner]||state.winner}!`:state.started?(you.isTurn?"ВАШ ХОД":"Ход игрока: "+(state.players[state.turn]?.name||"…")):`Ожидание игроков (${state.players.length}/4 минимум)`;
- $("status").textContent=status;
- const players=$("players");players.innerHTML=state.players.map(p=>{
-   const d=state.distances?.[p.id];
-   return `<div class="player ${p.id===you.id?"me":""} ${p.alive?"":"dead"} ${state.started&&p.id===state.players[state.turn]?.id?"turn":""}">
-    <div class="name">${esc(p.name)} ${p.id===you.id?"(вы)":""}</div><div class="role">${p.role?roleNames[p.role]:"Роль скрыта"}</div>
-    <div class="hearts">${"♥".repeat(Math.max(0,p.hp))}${"♡".repeat(Math.max(0,p.maxHp-p.hp))}</div>
-    <div class="meta">${esc(p.character||"Ожидание игры")}</div><div class="meta">${p.handCount} карт · ${p.connected?"● в сети":"○ не в сети"}</div>
-    <div class="meta">${p.table.map(c=>trCard(c.name)).join(" · ")}</div>${p.id!==you.id&&p.alive&&state.started?`<div class="distance">Расстояние: ${d??"—"}</div>`:""}
-   </div>`;
- }).join("");
- const cards=[...players.querySelectorAll(".player")];const n=cards.length;
- players.style.minHeight="0px";
- cards.forEach((el,i)=>{const a=(-Math.PI/2)+(2*Math.PI*i/n);const rx=window.innerWidth<=700?31:(n<=4?39:42),ry=window.innerWidth<=700?42:(n<=4?40:43);el.style.left=`${50+rx*Math.cos(a)}%`;el.style.top=`${50+ry*Math.sin(a)}%`;});
- $("feed").innerHTML=state.log.map(x=>`<div>› ${esc(x)}</div>`).join("");$("feed").scrollTop=$("feed").scrollHeight;
- $("myArea").textContent=state.started?`${you.character} · ${roleNames[you.role]||you.role} · ${you.hp}/${you.maxHp} жизней · дальность оружия: ${you.weaponRange}`:"Ваш отряд собирается…";
- $("handCount").textContent=state.started?`${you.hand.length} карт · ${you.hp} жизней`:"";
- $("hand").innerHTML=you.hand.map(c=>`<button class="card ${["♥","♦"].includes(c.suit)?"red":""} ${selected===c.id?"selected":""}" data-id="${c.id}" title="${esc(descriptions[c.name]||"")}"><span class="rank">${c.rank} ${c.suit}</span><span class="cardname">${esc(trCard(c.name))}</span><span class="suit">${c.suit}</span></button>`).join("");
- document.querySelectorAll(".card").forEach(el=>{el.disabled=!you.isTurn||!!state.winner;el.onclick=()=>{selected=el.dataset.id;render();};});
- const current=you.hand.find(c=>c.id===selected);
- $("cardInfo").textContent=current?`${trCard(current.name)} — ${descriptions[current.name]||"Описание отсутствует."}`:"Выберите карту, чтобы прочитать её описание.";
- const oldTarget=$("target").value;
- const chosen=you.hand.find(c=>c.id===selected);
- const targetRange=chosen?.name==="BANG!"?you.weaponRange:(["Panic!","Cat Balou"].includes(chosen?.name)?1:Infinity);
- $("target").innerHTML='<option value="">Выберите игрока…</option>'+state.players.filter(p=>p.alive&&p.id!==you.id).map(p=>{const d=state.distances?.[p.id];const blocked=(state.started&&d>targetRange);return `<option value="${p.id}" ${blocked?"disabled":""}>${esc(p.name)} — расстояние ${d??"—"}${blocked?" (далеко)":""}</option>`;}).join("");
- if(oldTarget&&state.players.some(p=>p.id===oldTarget&&p.alive))$("target").value=oldTarget;
- $("endTurn").disabled=!you.isTurn||!!state.winner;
- updateConfirm();
-}
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+const cardNames={'BANG!':'БЭНГ!','Missed!':'Промах!','Beer':'Пиво','Saloon':'Салун','Duel':'Дуэль','Gatling':'Гатлинг','Indians!':'Индейцы!','Panic!':'Паника!','Cat Balou':'Кот Балу','Stagecoach':'Дилижанс','Wells Fargo':'Уэллс Фарго','Barrel':'Бочка','Mustang':'Мустанг','Scope':'Прицел','Dynamite':'Динамит','Jail':'Тюрьма','Schofield':'Шофилд','Remington':'Ремингтон','Rev. Carabine':'Карабин','Winchester':'Винчестер','Volcanic':'Вулканик'};
+const descriptions={'BANG!':'Выстрелите в одного живого игрока в пределах дальности оружия. Цель может ответить картой «Промах!»','Missed!':'Ответьте этой картой на БЭНГ! или Гатлинг, чтобы избежать потери жизни. Каламити Джанет может использовать её как БЭНГ!.','Beer':'Восстановите 1 жизнь, если здоровье не полное. В этой версии Пиво можно использовать в любой момент, в том числе вне своего хода, если сейчас не открыто окно ответа на атаку.','Saloon':'Все живые игроки восстанавливают по 1 жизни.','Duel':'Вызовите другого живого игрока на дуэль. Дуэлянты по очереди сбрасывают БЭНГ!; тот, кто не может ответить, теряет 1 жизнь.','Gatling':'Все остальные игроки могут ответить картой «Промах!», иначе теряют жизнь.','Indians!':'Все остальные игроки могут ответить картой БЭНГ!, иначе теряют жизнь.','Panic!':'Возьмите случайную карту у игрока на расстоянии 1.','Cat Balou':'Заставьте игрока на расстоянии 1 сбросить случайную карту.','Stagecoach':'Возьмите 2 карты из колоды.','Wells Fargo':'Возьмите 3 карты из колоды.','Barrel':'Когда вас атакуют БЭНГ! или Гатлинг, откройте верхнюю карту колоды: черви позволяют уклониться.','Mustang':'Увеличивает расстояние, на котором вас видят другие игроки, на 1.','Scope':'Уменьшает расстояние до других игроков на 1.','Dynamite':'Снаряжение. В начале своего хода нужно проверить верхнюю карту колоды. Полный эффект взрыва и передачи в этой версии пока не реализован.','Jail':'Сыграйте на другого игрока, кроме Шерифа. В начале его хода он проверяет карту: черви — играет ход, любая другая масть — пропускает ход.','Schofield':'Оружие: дальность выстрела 2.','Remington':'Оружие: дальность выстрела 3.','Rev. Carabine':'Оружие: дальность выстрела 4.','Winchester':'Оружие: дальность выстрела 5.','Volcanic':'Оружие: дальность 1; позволяет стрелять несколькими БЭНГ! за ход.'};
+const roleNames={Sheriff:'Шериф',Deputy:'Помощник шерифа',Outlaw:'Бандит',Renegade:'Ренегат',"Sheriff's team":'Команда шерифа',Outlaws:'Бандиты'};
+const cardArt={'BANG!':'✦','Missed!':'↗','Beer':'♨','Saloon':'⚒','Duel':'⚔','Gatling':'✹','Indians!':'➶','Panic!':'✋','Cat Balou':'♠','Stagecoach':'▰','Wells Fargo':'▤','Barrel':'◉','Mustang':'♞','Scope':'◎','Dynamite':'⚡','Jail':'▥','Schofield':'⌁','Remington':'⌁','Rev. Carabine':'⌁','Winchester':'⌁','Volcanic':'⌁'};
+let lastHandIds=[];
+function tr(n){return cardNames[n]||n}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(m){let t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',3500)}
+function myName(){return $('name').value.trim()||'Ковбой'}
+$('create').onclick=()=>socket.emit('createRoom',{name:myName()});$('join').onclick=()=>socket.emit('joinRoom',{name:myName(),code:$('roomCode').value.trim().toUpperCase()});$('watch').onclick=()=>socket.emit('joinRoom',{name:myName(),code:$('roomCode').value.trim().toUpperCase(),spectator:true});
+$('start').onclick=()=>socket.emit('startGame',{code:roomCode});$('endTurn').onclick=()=>socket.emit('endTurn',{code:roomCode});$('leave').onclick=()=>{if(roomCode)socket.emit('leaveRoom',{code:roomCode});roomCode=null;state=null;selected=null;$('game').classList.add('hidden');$('lobby').classList.remove('hidden')};$('cancel').onclick=()=>{selected=null;render()};$('target').onchange=updateConfirm;
+$('confirm').onclick=()=>{let c=state?.you.hand.find(x=>x.id===selected);if(!c)return;let needs=['BANG!','Duel','Panic!','Cat Balou','Jail'].includes(c.name)||(c.name==='Missed!'&&state.you.character==='Каламити Джанет'),targetId=$('target').value;if(needs&&!targetId)return toast('Сначала выберите цель.');socket.emit('playCard',{code:roomCode,cardId:c.id,targetId});selected=null};
+socket.on('joined',d=>{roomCode=d.code;token=d.token||token;if(token)localStorage.setItem('bangToken',token);localStorage.setItem('bangRoom',roomCode);$('lobby').classList.add('hidden');$('game').classList.remove('hidden');$('code').textContent=roomCode;toast('Вы в комнате! Код: '+roomCode)});socket.on('removed',()=>{roomCode=null;localStorage.removeItem('bangRoom');localStorage.removeItem('bangToken');$('game').classList.add('hidden');$('lobby').classList.remove('hidden');toast('Хозяин удалил вас из комнаты.')});socket.on('errorMsg',toast);socket.on('state',s=>{state=s;if(selected&&!s.you.hand.some(c=>c.id===selected))selected=null;render()});
+if(localStorage.getItem('bangRoom')&&localStorage.getItem('bangToken')){token=localStorage.getItem('bangToken');$('roomCode').value=localStorage.getItem('bangRoom');socket.on('connect',()=>socket.emit('reconnectRoom',{code:localStorage.getItem('bangRoom'),token,name:myName()}))}
+function updateConfirm(){let c=state?.you.hand.find(x=>x.id===selected),need=c&&(['BANG!','Duel','Panic!','Cat Balou','Jail'].includes(c.name)||(c.name==='Missed!'&&state?.you.character==='Каламити Джанет')),freeBeer=c?.name==='Beer'&&state?.you.hp<state?.you.maxHp&&!state?.pending,canPlay=!!state?.you.isTurn||!!freeBeer;$('confirm').disabled=!canPlay||!c||!!state?.winner||!!state?.pending||(need&&!$('target').value);$('confirm').textContent=freeBeer?'Использовать Пиво':'Подтвердить ход';$('cancel').disabled=!selected}
+function render(){if(!state)return;let y=state.you;$('start').classList.toggle('hidden',state.started||state.host!==y.id);$('status').textContent=state.winner?`ИГРА ОКОНЧЕНА — ${roleNames[state.winner]||state.winner}!`:state.started?(y.isTurn?'ВАШ ХОД':`Ход игрока: ${state.players[state.turn]?.name||'…'}`):`Ожидание игроков (${state.players.filter(p=>!p.spectator).length}/4 минимум)`;$('deckCount').textContent=state.deckCount;
+let players=$('players');players.innerHTML=state.players.map(p=>{let d=state.distances?.[p.id],hostControls=state.host===y.id&&p.id!==y.id?`<button class="kick" data-kick="${p.id}">Удалить</button>`:'';return `<div class="player ${p.id===y.id?'me':''} ${p.alive?'':'dead'} ${state.started&&p.id===state.players[state.turn]?.id?'turn':''}"><div class="name">${esc(p.name)} ${p.id===y.id?'(вы)':''}</div><div class="role">${p.spectator?'Зритель':p.role?roleNames[p.role]:'Роль скрыта'}</div><div class="hearts">${'♥'.repeat(Math.max(0,p.hp))}${'♡'.repeat(Math.max(0,p.maxHp-p.hp))}</div><div class="meta">${esc(p.character||'Ожидание игры')}</div><div class="meta">${p.handCount} карт · ${p.connected?'● в сети':'○ отключён'}</div><div class="meta">${p.table.map(c=>tr(c.name)).join(' · ')}</div>${p.id!==y.id&&p.alive&&state.started?`<div class="distance">Расстояние: ${d??'—'}</div>`:''}${hostControls}</div>`}).join('');let els=[...players.querySelectorAll('.player')],n=els.length;els.forEach((el,i)=>{let a=-Math.PI/2+2*Math.PI*i/n,rx=innerWidth<=700?31:(n<=4?39:42),ry=innerWidth<=700?42:(n<=4?40:43);el.style.left=`${50+rx*Math.cos(a)}%`;el.style.top=`${50+ry*Math.sin(a)}%`});players.querySelectorAll('[data-kick]').forEach(b=>b.onclick=()=>socket.emit('removePlayer',{code:roomCode,playerId:b.dataset.kick}));
+$('feed').innerHTML=state.log.map(x=>`<div>› ${esc(x)}</div>`).join('');$('feed').scrollTop=$('feed').scrollHeight;$('myArea').textContent=state.started?`${y.character} · ${roleNames[y.role]||y.role} · ${y.hp}/${y.maxHp} жизней · дальность оружия: ${y.weaponRange}`:'Ваш отряд собирается…';$('handCount').textContent=state.started?`${y.hand.length} карт · ${y.hp} жизней`:`${state.players.length} участников`;
+const previousIds=new Set(lastHandIds);$('hand').innerHTML=y.hand.map(c=>`<button class="card ${['♥','♦'].includes(c.suit)?'red':''} ${selected===c.id?'selected':''} ${previousIds.has(c.id)?'':'new-card'}" data-id="${c.id}" title="${esc(descriptions[c.name]||'Описание отсутствует')}"><span class="rank">${c.rank} ${c.suit}</span><span class="card-art">${cardArt[c.name]||'✦'}</span><span class="cardname">${esc(tr(c.name))}</span><span class="suit">${c.suit}</span></button>`).join('');lastHandIds=y.hand.map(c=>c.id);$('hand').querySelectorAll('.card').forEach(b=>{b.disabled=!!y.spectator||!!state.winner;b.onclick=()=>{selected=b.dataset.id;render()}});
+let c=y.hand.find(x=>x.id===selected);$('cardInfo').textContent=c?`${tr(c.name)} — ${descriptions[c.name]||'Описание отсутствует.'}`:'Нажмите на карту, чтобы прочитать описание. Оно доступно и во время чужого хода.';let old=$('target').value,limit=c?.name==='BANG!'?y.weaponRange:['Panic!','Cat Balou'].includes(c?.name)?1:Infinity;$('target').innerHTML='<option value="">Выберите игрока…</option>'+state.players.filter(p=>p.alive&&p.id!==y.id&&!p.spectator).map(p=>{let d=state.distances?.[p.id],blocked=state.started&&d>limit;return `<option value="${p.id}" ${blocked?'disabled':''}>${esc(p.name)} — расстояние ${d??'—'}${blocked?' (далеко)':''}</option>`}).join('');if(old&&state.players.some(p=>p.id===old&&p.alive))$('target').value=old;
+let reaction=state.reaction;$('reactionBox').classList.toggle('hidden',!reaction);if(reaction){if(reaction.type==='save'){let beers=y.hand.filter(c=>c.name==='Beer');$('reactionBox').innerHTML=`<b>Последняя жизнь!</b><p>Вы потеряли последнюю жизнь. Используйте Пиво, чтобы остаться в игре, или откажитесь от спасения.</p>${beers.map(c=>`<button data-react="${c.id}">Спастись Пивом</button>`).join('')}<button class="secondary" id="acceptHit">Не использовать Пиво</button>`}else{let required=['bang','gatling'].includes(reaction.type)?'Missed!':'BANG!',allowed=[required];if(y.character==='Каламити Джанет')allowed.push(required==='BANG!'?'Missed!':'BANG!');let available=y.hand.filter(c=>allowed.includes(c.name));$('reactionBox').innerHTML=`<b>На вас напали!</b><p>${esc(reaction.attackerName)} использует «${tr(reaction.cardName)}». ${reaction.type==='indians'?'Ответьте БЭНГ!':reaction.type==='duel'?'По очереди отвечайте БЭНГ!, пока один из дуэлянтов не сможет продолжить.':'Защититесь картой Промах!'} ${reaction.type==='bang'&&y.character==='Слэб Киллер'?'Слэб Киллер требует две карты Промах!. ':''}Или примите потерю 1 жизни.</p>${reaction.requiredCount>1?`Нужно карт защиты: ${reaction.requiredCount-reaction.collected}. `:''}${available.map(c=>`<button data-react="${c.id}">Ответить: ${tr(c.name)}</button>`).join('')}<button class="secondary" id="acceptHit">Принять последствие</button>`}$('reactionBox').querySelectorAll('[data-react]').forEach(b=>b.onclick=()=>socket.emit('reaction',{code:roomCode,cardId:b.dataset.react}));$('acceptHit').onclick=()=>socket.emit('reaction',{code:roomCode,accept:true})}
+let need=Math.max(0,y.hand.length-y.hp);$('discardBox').classList.toggle('hidden',!y.isTurn||need===0);$('discardBox').innerHTML=need?`Сбросьте лишние карты: ещё ${need}. Нажмите на карту в руке, затем «Сбросить выбранную». <button id="discardSelected" ${!selected?'disabled':''}>Сбросить выбранную</button>`:'';if(need){$('discardSelected').onclick=()=>socket.emit('discard',{code:roomCode,cardId:selected})}
+$('endTurn').disabled=!y.isTurn||!!state.winner||!!state.pending||need>0;updateConfirm()}
