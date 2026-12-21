@@ -36,19 +36,26 @@ function shuffled(list) {
 }
 function makeDeck() {
   const cards = [];
-  const add = (name, count) => {
-    for (let i = 0; i < count; i++) cards.push({
-      id: crypto.randomUUID(), name,
-      suit: suits[Math.floor(Math.random() * suits.length)],
-      rank: ranks[Math.floor(Math.random() * ranks.length)]
-    });
+  // Точные масти и достоинства базовой колоды BANG! по официальному списку dV Games.
+  const definitions = {
+    'BANG!': [['♠','A'], ...['2','3','4','5','6','7','8','9','10','J','Q','K','A'].map(r=>['♦',r]), ...['2','3','4','5','6','7','8','9'].map(r=>['♣',r]), ...['Q','K','A'].map(r=>['♥',r])],
+    'Missed!': [...['10','J','Q','K','A'].map(r=>['♣',r]), ...['2','3','4','5','6','7','8'].map(r=>['♠',r])],
+    'Beer': ['6','7','8','9','10','J'].map(r=>['♥',r]),
+    'Saloon': [['♥','5']], 'Duel': [['♦','Q'],['♠','J'],['♣','8']],
+    'Gatling': [['♥','10']], 'Indians!': [['♦','K'],['♦','A']],
+    'Panic!': [['♥','J'],['♥','Q'],['♥','A'],['♦','8']],
+    'Cat Balou': [['♥','K'],['♦','9'],['♦','10'],['♦','J']],
+    'Stagecoach': [['♠','9'],['♠','9']], 'Wells Fargo': [['♥','3']],
+    'Barrel': [['♠','Q'],['♠','K']], 'Mustang': [['♥','8'],['♥','9']],
+    'Scope': [['♠','A']], 'Dynamite': [['♥','2']],
+    'Jail': [['♠','J'],['♥','4'],['♠','10']],
+    'Schofield': [['♣','J'],['♣','Q'],['♠','K']], 'Remington': [['♣','K']],
+    'Rev. Carabine': [['♣','A']], 'Winchester': [['♠','8']],
+    'Volcanic': [['♠','10'],['♣','10']]
   };
-  [
-    ['BANG!',25],['Missed!',12],['Beer',6],['Saloon',1],['Duel',3],['Gatling',1],
-    ['Indians!',2],['Panic!',4],['Cat Balou',4],['Stagecoach',2],['Wells Fargo',1],
-    ['Barrel',2],['Mustang',2],['Scope',1],['Dynamite',1],['Jail',3],
-    ['Schofield',3],['Remington',1],['Rev. Carabine',1],['Winchester',1],['Volcanic',2]
-  ].forEach(([name, count]) => add(name, count));
+  for (const [name, faces] of Object.entries(definitions)) {
+    for (const [suit, rank] of faces) cards.push({ id: crypto.randomUUID(), name, suit, rank });
+  }
   return shuffled(cards);
 }
 function living(room) { return room.players.filter(p => p.alive && !p.spectator); }
@@ -122,6 +129,7 @@ function eliminate(room, player, killer) {
 }
 function beginReaction(room, type, attacker, targets, cardName) {
   const activeTargets = targets.filter(p => p.alive && !p.spectator);
+  activeTargets.forEach(target => io.to(target.id).emit('playerAlert', { title: 'На вас напали!', message: `${attacker.name} использует карту «${cardName}».`, cardName }));
   if (type === 'gatling' || type === 'indians') {
     room.pending = { type: 'group', attackType: type, attackerName: attacker.name, sourceId: attacker.id,
       targets: activeTargets, responses: {}, cardName };
@@ -137,7 +145,7 @@ function resolveGroupHits(room, group, startIndex = 0) {
   for (let i = startIndex; i < group.targets.length; i++) {
     const target = group.targets[i];
     if (!target.alive || group.responses[target.id] !== 'hit') continue;
-    if (group.attackType === 'gatling') {
+    if (group.attackType === 'bang') {
       const hasBarrel = target.table.some(c => c.name === 'Barrel') || target.character === 'Журдонне';
       if (hasBarrel) {
         const check = draw(room, 1)[0];
@@ -164,13 +172,13 @@ function advanceReaction(room) {
   while (q.index < q.targets.length && (!q.targets[q.index].alive || q.targets[q.index].connected === false)) q.index++;
   if (q.index >= q.targets.length) room.pending = null;
 }
-function damage(room, target, source) {
+function damage(room, target, source, amount = 1) {
   if (!target?.alive) return;
-  target.hp--;
-  log(room, `${target.name} теряет 1 жизнь.`);
+  target.hp -= amount;
+  log(room, `${target.name} теряет ${amount} ${amount === 1 ? 'жизнь' : 'жизни'}.`);
   if (target.character === 'Барт Кэссиди') {
-    target.hand.push(...draw(room, 1));
-    log(room, `${target.name} берёт карту за потерю жизни.`);
+    target.hand.push(...draw(room, amount));
+    log(room, `${target.name} берёт ${amount} карту за потерю жизни.`);
   }
   if (target.character === 'Эль Гринго' && source?.alive && source !== target) {
     const pool = [...source.hand, ...source.table];
@@ -201,7 +209,7 @@ function finishCurrentReaction(room, wasDodged) {
   const target = q.targets[q.index];
   const source = findPlayer(room, q.sourceId);
   const resume = q.resume;
-  if (!wasDodged && q.type !== 'save' && ['bang','gatling'].includes(q.type) && target?.alive) {
+  if (!wasDodged && q.type !== 'save' && q.type === 'bang' && target?.alive) {
     const hasBarrel = target.table.some(c => c.name === 'Barrel') || target.character === 'Журдонне';
     if (hasBarrel) {
       const check = draw(room, 1)[0];
@@ -252,10 +260,14 @@ function startGame(room) {
   });
   room.turn = room.players.indexOf(players.find(p => p.role === 'Sheriff'));
   const first = room.players[room.turn];
-  if (first) first.hand.push(...draw(room, 2));
+  if (first) first.drawPending = 2;
   log(room, 'Шериф прибыл в город. Сохраняйте свою роль в тайне.');
-  if (first) log(room, `${first.name} получает первые 2 карты своего хода.`);
+  if (first) log(room, `${first.name} должен взять 2 карты из колоды.`);
   return true;
+}
+function finishTurnStart(room, player) {
+  if (!player?.alive || player.spectator || room.winner) { nextTurn(room); return; }
+  finishTurnStart(room, player);
 }
 function nextTurn(room) {
   if (room.winner) return;
@@ -267,25 +279,31 @@ function nextTurn(room) {
   const player = room.players[room.turn];
   if (!player || !player.alive || player.spectator) return;
   player.bangUsed = false;
-  const jailIndex = player.table.findIndex(c => c.name === 'Jail');
-  if (jailIndex >= 0) {
-    const [jail] = player.table.splice(jailIndex, 1);
-    room.discard.push(jail);
+  // Динамит проверяется до Тюрьмы, в самом начале хода.
+  const dynamiteIndex = player.table.findIndex(c => c.name === 'Dynamite');
+  if (dynamiteIndex >= 0) {
+    const [dynamite] = player.table.splice(dynamiteIndex, 1);
     const check = draw(room, 1)[0];
     if (check) room.discard.push(check);
-    if (!check || check.suit !== '♥') {
-      log(room, `${player.name} не прошёл проверку Тюрьмы и пропускает ход.`);
-      nextTurn(room);
-      return;
+    if (check && check.suit === '♠' && ['2','3','4','5','6','7','8','9'].includes(check.rank)) {
+      room.discard.push(dynamite);
+      log(room, `${player.name} проверяет Динамит: ${check.suit} ${check.rank}. ДИНАМИТ ВЗРЫВАЕТСЯ!`);
+      log(room, `${player.name} теряет 3 жизни от взрыва Динамита.`);
+      damage(room, player, null, 3);
+      if (!player.alive || room.pending?.type === 'save' || room.winner) {
+        if (room.pending?.type === 'save') room.pending.resume = { type: 'dynamiteTurn', playerId: player.id };
+        else if (!player.alive && !room.winner) nextTurn(room);
+        sendRoom(room); return;
+      }
+    } else {
+      const alive = living(room);
+      const index = alive.indexOf(player);
+      const next = alive[(index + 1) % alive.length];
+      if (next && next !== player) next.table.push(dynamite); else player.table.push(dynamite);
+      log(room, `${player.name} проверяет Динамит: ${check ? `${check.suit} ${check.rank}` : 'колода пуста'}. Динамит передаётся ${next?.name || 'следующему игроку'}.`);
     }
-    log(room, `${player.name} проходит проверку Тюрьмы и играет ход.`);
   }
-  if (player.character === 'Сьюзи Лафайет' && player.hand.length === 0) {
-    player.hand.push(...draw(room, 1));
-    log(room, `${player.name} берёт карту благодаря способности Сьюзи Лафайет.`);
-  }
-  player.hand.push(...draw(room, 2));
-  log(room, `Ход игрока ${player.name}. Он берёт 2 карты.`);
+  finishTurnStart(room, player);
 }
 function publicState(room) {
   return {
@@ -314,7 +332,7 @@ function sendRoom(room) {
       id: player.id, name: player.name, role: player.role, character: player.character,
       hp: player.hp, maxHp: player.maxHp, hand: player.hand, table: player.table,
       alive: player.alive, isTurn: room.started && room.players[room.turn] === player,
-      weaponRange: weaponRange(player), spectator: player.spectator, discardLocked: !!player.discardLocked
+      weaponRange: weaponRange(player), spectator: player.spectator, discardLocked: !!player.discardLocked, drawPending: player.drawPending || 0
     };
     const distances = Object.fromEntries(room.players
       .filter(p => p.alive && !p.spectator && p !== player)
@@ -323,8 +341,10 @@ function sendRoom(room) {
     const reaction = q && (q.type === 'group' ? q.targets.includes(player) && q.responses[player.id] === undefined : q.targets[q.index] === player) ? {
       type: q.type === 'group' ? q.attackType : q.type, attackerName: q.attackerName, cardName: q.cardName, requiredCount: q.requiredCount || 1, collected: q.collected || 0
     } : null;
-    socket.emit('state', { ...publicState(room), you, distances, reaction });
+    const transfer = room.transferEvent && (room.transferEvent.fromId === player.id || room.transferEvent.toId === player.id) ? { ...room.transferEvent, viewer: room.transferEvent.fromId === player.id ? 'from' : 'to', cardName: room.transferEvent.fromId === player.id ? room.transferEvent.cardName : null, ownerCards: room.transferEvent.fromId === player.id ? room.transferEvent.ownerCards : null } : null;
+    socket.emit('state', { ...publicState(room), you, distances, reaction, transfer });
   }
+  if (room.transferEvent) { const eventId = room.transferEvent.id; setTimeout(() => { if (room.transferEvent?.id === eventId) { room.transferEvent = null; sendRoom(room); } }, 2200); }
 }
 function fail(socket, message) { socket.emit('errorMsg', message); }
 function removeFromHand(player, card) {
@@ -359,12 +379,15 @@ function playCard(room, player, card, target) {
     remove(); log(room, `${player.name} вызывает ${target.name} на дуэль.`);
     beginReaction(room, 'duel', player, [target, player], 'Duel');
   } else if (card.name === 'Panic!' || card.name === 'Cat Balou') {
-    if (!target?.alive || target === player || target.spectator || distance(room, player, target) > 1) return 'Выберите живого игрока на расстоянии 1.';
+    if (!target?.alive || target === player || target.spectator || (card.name === 'Panic!' && distance(room, player, target) > 1)) return card.name === 'Panic!' ? 'Выберите живого игрока на расстоянии 1.' : 'Выберите другого живого игрока.';
     const pool = [...target.hand, ...target.table];
     if (!pool.length) return 'У игрока нет карт.';
     remove();
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     const handIndex = target.hand.findIndex(c => c.id === chosen.id);
+    if (card.name === 'Panic!') io.to(target.id).emit('playerAlert', { title: 'У вас забирают карту!', message: `${player.name} использует Панику против вас.`, cardName: 'Panic!' });
+    if (card.name === 'Cat Balou') io.to(target.id).emit('playerAlert', { title: 'На вас сыграли карту!', message: `${player.name} использует Кота Балу против вас.`, cardName: 'Cat Balou' });
+    if (card.name === 'Panic!' && handIndex >= 0) room.transferEvent = { id: crypto.randomUUID(), fromId: target.id, toId: player.id, cardName: chosen.name, index: handIndex, total: target.hand.length, ownerCards: target.hand.map(c => ({ id:c.id, name:c.name, suit:c.suit, rank:c.rank })), kind: 'Panic' };
     if (handIndex >= 0) {
       target.hand.splice(handIndex, 1);
       if (card.name === 'Panic!') player.hand.push(chosen); else room.discard.push(chosen);
@@ -378,11 +401,16 @@ function playCard(room, player, card, target) {
     if (target.role === 'Sheriff') return 'Нельзя посадить Шерифа в Тюрьму.';
     if (target.table.some(c => c.name === 'Jail')) return 'Этот игрок уже находится в Тюрьме.';
     remove(); target.table.push(card);
+    io.to(target.id).emit('playerAlert', { title: 'На вас сыграли карту!', message: `${player.name} использовал(а) карту «Тюрьма» против вас.`, cardName: 'Jail' });
     log(room, `${player.name} помещает ${target.name} в Тюрьму.`);
   } else if (['Barrel','Mustang','Scope','Dynamite', ...weapons].includes(card.name)) {
-    if (weapons.includes(card.name) && player.table.some(c => weapons.includes(c.name))) return 'У вас уже есть оружие.';
     if (card.name === 'Dynamite' && player.table.some(c => c.name === 'Dynamite')) return 'У вас уже есть Динамит.';
-    remove(); player.table.push(card);
+    remove();
+    if (weapons.includes(card.name)) {
+      const oldWeaponIndex = player.table.findIndex(c => weapons.includes(c.name));
+      if (oldWeaponIndex >= 0) { const [oldWeapon] = player.table.splice(oldWeaponIndex, 1); room.discard.push(oldWeapon); log(room, `${player.name} заменяет оружие ${oldWeapon.name} на ${card.name}.`); }
+    }
+    player.table.push(card);
     log(room, `${player.name} выкладывает карту ${card.name}.`);
   } else if (card.name === 'Stagecoach' || card.name === 'Wells Fargo') {
     remove(); const count = card.name === 'Stagecoach' ? 2 : 3;
@@ -441,6 +469,17 @@ io.on('connection', socket => {
     if (!startGame(room)) return fail(socket, 'Для начала нужно 4–7 игроков.');
     sendRoom(room);
   });
+  socket.on('drawCards', ({ code } = {}) => {
+    const room = rooms.get(code), player = room && findPlayer(room, socket.id);
+    if (!room || !player || !player.alive || player.spectator || room.players[room.turn] !== player || room.pending || room.winner) return fail(socket, 'Сейчас нельзя брать карты.');
+    const count = player.drawPending || 0;
+    if (!count) return fail(socket, 'Вы уже взяли карты в этом ходу.');
+    const cards = draw(room, count);
+    player.hand.push(...cards);
+    player.drawPending = 0;
+    log(room, `${player.name} берёт ${cards.length} карты из колоды.`);
+    sendRoom(room);
+  });
   socket.on('playCard', ({ code, cardId, targetId } = {}) => {
     const room = rooms.get(code), player = room && findPlayer(room, socket.id);
     const target = room && findPlayer(room, targetId);
@@ -448,7 +487,7 @@ io.on('connection', socket => {
     const card = player.hand.find(c => c.id === cardId);
     if (!card) return fail(socket, 'Карты нет на руке.');
     const isFreeBeer = card.name === 'Beer' && player.hp < player.maxHp;
-    if (player.discardLocked) return fail(socket, 'После сброса карт можно только закончить ход.');
+    if ((player.drawPending || 0) > 0) return fail(socket, 'Сначала возьмите карты из колоды.');
     if (room.players[room.turn] !== player && !isFreeBeer) return fail(socket, 'Сейчас не ваш ход.');
     const error = playCard(room, player, card, target);
     if (error) return fail(socket, error);
@@ -474,6 +513,7 @@ io.on('connection', socket => {
       const resume = q.resume;
       room.pending = null;
       if (resume?.type === 'groupHits') resolveGroupHits(room, resume.group, resume.nextIndex);
+      else if (resume?.type === 'dynamiteTurn') finishTurnStart(room, findPlayer(room, resume.playerId));
       else if (resume) {
         room.pending = resume;
         if (room.pending.type === 'duel') room.pending = null;
@@ -535,19 +575,20 @@ io.on('connection', socket => {
   socket.on('endTurn', ({ code } = {}) => {
     const room = rooms.get(code), player = room && findPlayer(room, socket.id);
     if (!room || !player || room.players[room.turn] !== player || room.pending || room.winner) return fail(socket, 'Сейчас нельзя завершить ход.');
-    if (player.hand.length > player.hp && !player.discardLocked) return fail(socket, `Сбросьте лишние карты: оставьте не больше ${player.hp}.`);
+    if ((player.drawPending || 0) > 0) return fail(socket, 'Сначала возьмите карты из колоды.');
+    if (player.hand.length > player.hp) return fail(socket, `Сбросьте лишние карты: оставьте не больше ${player.hp}.`);
     player.discardLocked = false;
     nextTurn(room);
     sendRoom(room);
   });
   socket.on('discard', ({ code, cardId } = {}) => {
     const room = rooms.get(code), player = room && findPlayer(room, socket.id);
-    if (!room || !player || !player.alive || player.spectator || room.winner || room.pending || player.discardLocked) return fail(socket, 'Сейчас нельзя сбросить карту.');
+    if (!room || !player || !player.alive || player.spectator || room.winner || room.pending) return fail(socket, 'Сейчас нельзя сбросить карту.');
     const index = player.hand.findIndex(c => c.id === cardId);
     if (index < 0) return fail(socket, 'Выберите карту из руки.');
     const [card] = player.hand.splice(index, 1);
     room.discard.push(card);
-    player.discardLocked = true;
+    player.discardLocked = false;
     log(room, `${player.name} сбрасывает карту ${card.name} и до конца своего хода больше не может играть карты.`);
     sendRoom(room);
   });
