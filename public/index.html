@@ -15,7 +15,7 @@
 <section id="game" class="hidden">
   <div class="topbar"><div>КОМНАТА <b id="code"></b></div><div id="status">Ожидание игроков…</div><div class="top-actions"><button id="start" class="small hidden">Начать игру</button><button id="leave" class="small danger">Покинуть игру</button></div></div>
   <div class="table-area"><div id="players" class="players"></div>
-    <div class="table"><div class="table-title">✦ САЛУН ✦</div><div class="deck-area"><div class="deck-stack"><span>КОЛОДА</span><b id="deckCount">0</b></div></div><div id="feed" class="feed"></div><div id="myArea" class="myarea"></div></div>
+    <div class="table"><div class="table-title">✦ САЛУН ✦</div><div class="deck-area"><button id="deckButton" class="deck-stack" disabled><span id="deckHint">КОЛОДА</span><b id="deckCount">0</b><small>НАЖАТЬ</small></button></div><div id="feed" class="feed"></div><div id="myArea" class="myarea"></div></div>
   </div>
   <div class="hand-wrap"><div class="hand-head"><span>ВАШИ КАРТЫ</span><span id="handCount"></span></div>
     <div id="hand" class="hand"></div>
@@ -24,5 +24,8 @@
   </div>
 </section>
 <div id="toast" class="toast"></div>
+<div id="infoModal" class="modal hidden"><div class="modal-card"><button id="closeInfo" class="modal-close">×</button><h2 id="modalTitle"></h2><p id="modalBody"></p></div></div>
+<div id="alertModal" class="alert-modal hidden"><div class="alert-card"><div id="alertTitle">На вас сыграли карту!</div><p id="alertBody"></p><strong id="alertCard"></strong></div></div>
+<div id="transferOverlay" class="transfer-overlay hidden"><div class="transfer-panel"><h2 id="transferTitle">Передача карты</h2><p id="transferSub"></p><div id="transferCards" class="transfer-cards"></div></div></div>
 <footer>Неофициальная браузерная версия, вдохновлённая классической BANG!</footer>
 </main><script src="/socket.io/socket.io.js"></script><script src="app.js"></script></body></html>
