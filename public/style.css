@@ -33,3 +33,15 @@
 @media(max-width:700px){
  .shell{padding:8px 7px 22px}.brand{font-size:42px;letter-spacing:2px}.subtitle{font-size:9px;letter-spacing:2px}.topbar{padding:8px;gap:6px;font-size:11px}.table-area{display:flex;flex-direction:column;gap:8px;min-height:0;padding:0}.players{position:relative;inset:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%;height:auto;min-height:0;order:1}.player{position:relative!important;left:auto!important;top:auto!important;transform:none;width:auto;min-width:0;min-height:0;padding:7px 4px;border-width:2px}.player .name{font-size:11px}.player .role{font-size:9px}.player .hearts{font-size:14px;letter-spacing:0}.player .character-link{font-size:9px}.player .status-chip{font-size:8px;padding:2px 3px}.player .connection{font-size:8px}.table{position:relative;top:auto;left:auto;transform:none;order:2;width:100%;min-height:210px;padding:10px;margin:0;border-width:4px}.table-title{font-size:16px}.feed{max-height:105px;font-size:11px;line-height:1.5;padding:7px}.myarea{font-size:10px}.deck-area{margin:5px 0}.deck-stack{width:66px;height:75px;min-width:66px;padding:5px}.hand-wrap{padding:10px;margin-top:9px;border-width:4px}.hand-head{font-size:14px}.hand{gap:6px;min-height:126px}.card{flex-basis:76px;height:112px;padding:5px}.card .cardname{font-size:10px}.card .card-art{font-size:34px}.card .suit{font-size:19px}.controls{gap:8px}.confirm-actions{grid-template-columns:1fr 1fr;gap:6px}.confirm-actions button{padding:9px 5px;font-size:11px}.reaction{padding:10px;font-size:12px}.reaction button{width:100%;margin:4px 0}.player .kick{font-size:8px;padding:3px}.transfer-card{width:40px;height:64px}.transfer-card.taken{width:65px}.panel{margin:15px auto;padding:15px}.actions{gap:8px}
 }
+
+/* Порядковый номер места в очереди от Шерифа и аккуратные списки описаний */
+.player{position:relative}
+.turn-order{position:absolute;top:-9px;left:-9px;width:25px;height:25px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#7d241b;color:#fff0d0;border:2px solid #e8c17a;font:900 13px 'Roboto Slab';box-shadow:0 2px 5px #0008;z-index:3}
+.description-steps{margin-top:7px;text-align:left;line-height:1.55}
+.description-steps>b{display:block;color:#812b1d;font:700 12px 'Roboto Slab';letter-spacing:.08em;margin-bottom:5px}
+.description-steps ul{margin:0;padding-left:20px}
+.description-steps li{margin:0 0 7px}
+.card-info .description-steps{display:inline-block;margin-left:8px;vertical-align:top}
+.card-info .description-steps ul{padding-left:17px}
+
+.modal-card #modalBody{line-height:1.6}
