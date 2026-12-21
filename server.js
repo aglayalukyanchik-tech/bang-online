@@ -129,7 +129,7 @@ function eliminate(room, player, killer) {
 }
 function beginReaction(room, type, attacker, targets, cardName) {
   const activeTargets = targets.filter(p => p.alive && !p.spectator);
-  activeTargets.forEach(target => io.to(target.id).emit('playerAlert', { title: 'На вас напали!', message: `${attacker.name} использует карту «${cardName}».`, cardName }));
+  activeTargets.forEach(target => io.to(target.id).emit('playerAlert', { title: 'На вас напали!', message: `${attacker.name} использует карту «${cardName}». Выберите ответ, чтобы закрыть уведомление.`, cardName, sticky: true }));
   if (type === 'gatling' || type === 'indians') {
     room.pending = { type: 'group', attackType: type, attackerName: attacker.name, sourceId: attacker.id,
       targets: activeTargets, responses: {}, cardName };
@@ -249,6 +249,7 @@ function startGame(room) {
   room.pending = null;
   const roles = shuffled(roleCounts[players.length]);
   players.forEach((p, i) => {
+    p.drawPending = 0;
     p.role = roles[i];
     p.character = characters[Math.floor(Math.random() * characters.length)];
     p.hp = p.role === 'Sheriff' ? 5 : 4;
@@ -266,8 +267,23 @@ function startGame(room) {
   return true;
 }
 function finishTurnStart(room, player) {
-  if (!player?.alive || player.spectator || room.winner) { nextTurn(room); return; }
-  finishTurnStart(room, player);
+  if (!player?.alive || player.spectator || player.connected === false || room.winner) { nextTurn(room); return; }
+  // Тюрьма проверяется после Динамита, до обычного взятия карт.
+  const jailIndex = player.table.findIndex(c => c.name === 'Jail');
+  if (jailIndex >= 0) {
+    const [jail] = player.table.splice(jailIndex, 1);
+    room.discard.push(jail);
+    const check = draw(room, 1)[0];
+    if (check) room.discard.push(check);
+    if (!check || check.suit !== '♥') {
+      log(room, `${player.name} проверяет Тюрьму: ${check ? `${check.suit} ${check.rank}` : 'колода пуста'}. Ход пропущен.`);
+      nextTurn(room);
+      return;
+    }
+    log(room, `${player.name} проверяет Тюрьму: ${check.suit} ${check.rank}. Черви — игрок выходит из Тюрьмы и продолжает ход.`);
+  }
+  player.drawPending = 2;
+  log(room, `${player.name} должен взять 2 карты из колоды.`);
 }
 function nextTurn(room) {
   if (room.winner) return;
@@ -275,9 +291,9 @@ function nextTurn(room) {
   do {
     room.turn = (room.turn + 1) % room.players.length;
     attempts++;
-  } while (attempts <= room.players.length && (!room.players[room.turn]?.alive || room.players[room.turn]?.spectator));
+  } while (attempts <= room.players.length && (!room.players[room.turn]?.alive || room.players[room.turn]?.spectator || room.players[room.turn]?.connected === false));
   const player = room.players[room.turn];
-  if (!player || !player.alive || player.spectator) return;
+  if (!player || !player.alive || player.spectator || player.connected === false) return;
   player.bangUsed = false;
   // Динамит проверяется до Тюрьмы, в самом начале хода.
   const dynamiteIndex = player.table.findIndex(c => c.name === 'Dynamite');
@@ -306,12 +322,15 @@ function nextTurn(room) {
   finishTurnStart(room, player);
 }
 function publicState(room) {
+  const turnSeats = room.players.filter(p => !p.spectator);
+  const sheriffIndex = turnSeats.findIndex(p => p.role === 'Sheriff');
   return {
     code: room.code, host: room.host, started: room.started, turn: room.turn,
     players: room.players.map(p => ({
       id: p.id, name: p.name, role: p.role === 'Sheriff' ? 'Sheriff' : null,
       character: p.character, hp: p.hp, maxHp: p.maxHp, alive: p.alive,
-      handCount: p.hand.length, table: p.table, connected: p.connected, spectator: p.spectator
+      handCount: p.hand.length, table: p.table, connected: p.connected, spectator: p.spectator,
+      turnOrder: p.spectator || sheriffIndex < 0 ? null : ((turnSeats.indexOf(p) - sheriffIndex + turnSeats.length) % turnSeats.length) + 1
     })),
     log: room.log.slice(-60), winner: room.winner, deckCount: room.deck.length,
     pending: room.pending ? {
@@ -332,7 +351,7 @@ function sendRoom(room) {
       id: player.id, name: player.name, role: player.role, character: player.character,
       hp: player.hp, maxHp: player.maxHp, hand: player.hand, table: player.table,
       alive: player.alive, isTurn: room.started && room.players[room.turn] === player,
-      weaponRange: weaponRange(player), spectator: player.spectator, discardLocked: !!player.discardLocked, drawPending: player.drawPending || 0
+      weaponRange: weaponRange(player), spectator: player.spectator, discardLocked: !!player.discardLocked, drawPending: player.drawPending || 0, bangUsed: !!player.bangUsed
     };
     const distances = Object.fromEntries(room.players
       .filter(p => p.alive && !p.spectator && p !== player)
@@ -414,8 +433,8 @@ function playCard(room, player, card, target) {
     log(room, `${player.name} выкладывает карту ${card.name}.`);
   } else if (card.name === 'Stagecoach' || card.name === 'Wells Fargo') {
     remove(); const count = card.name === 'Stagecoach' ? 2 : 3;
-    player.hand.push(...draw(room, count));
-    log(room, `${player.name} использует ${card.name} и берёт ${count} карты.`);
+    player.drawPending = (player.drawPending || 0) + count;
+    log(room, `${player.name} использует ${card.name}. Нажмите на колоду ${count} раза, чтобы взять карты по одной.`);
   } else if (card.name === 'Missed!') {
     return 'Промах! используется для защиты от атаки, а не в свой ход.';
   } else return 'Эту карту пока нельзя сыграть.';
@@ -431,6 +450,7 @@ function reconnect(socket, data = {}) {
   if (oldSocket && oldId !== socket.id) oldSocket.disconnect(true);
   player.id = socket.id;
   player.connected = true;
+  if (room.pending?.type === 'group' && room.pending.responses[oldId] !== undefined) { room.pending.responses[socket.id] = room.pending.responses[oldId]; delete room.pending.responses[oldId]; }
   if (room.host === oldId) room.host = socket.id;
   if (data.name) player.name = String(data.name).slice(0, 18);
   socket.join(room.code);
@@ -473,11 +493,11 @@ io.on('connection', socket => {
     const room = rooms.get(code), player = room && findPlayer(room, socket.id);
     if (!room || !player || !player.alive || player.spectator || room.players[room.turn] !== player || room.pending || room.winner) return fail(socket, 'Сейчас нельзя брать карты.');
     const count = player.drawPending || 0;
-    if (!count) return fail(socket, 'Вы уже взяли карты в этом ходу.');
-    const cards = draw(room, count);
-    player.hand.push(...cards);
-    player.drawPending = 0;
-    log(room, `${player.name} берёт ${cards.length} карты из колоды.`);
+    if (!count) return fail(socket, 'Вы уже взяли все положенные карты.');
+    const cards = draw(room, 1);
+    if (cards.length) player.hand.push(cards[0]);
+    player.drawPending = Math.max(0, count - 1);
+    log(room, cards.length ? `${player.name} берёт одну карту из колоды. Осталось взять: ${player.drawPending}.` : `${player.name} пытается взять карту, но колода пуста.`);
     sendRoom(room);
   });
   socket.on('playCard', ({ code, cardId, targetId } = {}) => {
@@ -616,15 +636,29 @@ io.on('connection', socket => {
     if (!room || !player) return;
     player.connected = false;
     socket.leave(code);
-    log(room, `${player.name} отключился; место сохранено.`);
+    log(room, `${player.name} вышел из сети. Место игрока сохранено.`);
+    if (room.pending?.type === 'group' && room.pending.targets.includes(player) && room.pending.responses[player.id] === undefined) {
+      room.pending.responses[player.id] = 'hit';
+      if (room.pending.targets.every(t => !t.alive || room.pending.responses[t.id] !== undefined)) { const group = room.pending; room.pending = null; resolveGroupHits(room, group); }
+    } else if (room.pending && room.pending.type !== 'group' && room.pending.targets?.[room.pending.index] === player) {
+      advanceReaction(room);
+    }
+    if (room.started && room.players[room.turn] === player && !room.pending && !room.winner) nextTurn(room);
     sendRoom(room);
   });
   socket.on('disconnect', () => {
     for (const room of rooms.values()) {
       const player = findPlayer(room, socket.id);
-      if (player) {
+      if (player && player.connected !== false) {
         player.connected = false;
-        log(room, `${player.name} отключился; место сохранено.`);
+        log(room, `${player.name} потерял соединение и вышел из сети. Место игрока сохранено.`);
+        if (room.pending?.type === 'group' && room.pending.targets.includes(player) && room.pending.responses[player.id] === undefined) {
+          room.pending.responses[player.id] = 'hit';
+          if (room.pending.targets.every(t => !t.alive || room.pending.responses[t.id] !== undefined)) { const group = room.pending; room.pending = null; resolveGroupHits(room, group); }
+        } else if (room.pending && room.pending.type !== 'group' && room.pending.targets?.[room.pending.index] === player) {
+          advanceReaction(room);
+        }
+        if (room.started && room.players[room.turn] === player && !room.pending && !room.winner) nextTurn(room);
         sendRoom(room);
       }
     }
