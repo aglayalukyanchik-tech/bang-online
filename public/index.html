@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BANG! Online — Дикий Запад</title><link rel="stylesheet" href="style.css">
+</head>
+<body><main class="shell">
+<header><div class="brand">★ BANG! ★</div><div class="subtitle">КАРТОЧНАЯ ИГРА ДИКОГО ЗАПАДА</div></header>
+<section id="lobby" class="panel">
+  <h1>Добро пожаловать на Дикий Запад</h1><p>Создайте салун или присоединитесь к друзьям.</p>
+  <label>Ваше имя<input id="name" maxlength="18" placeholder="Например, Джонни"></label>
+  <div class="actions"><button id="create">Создать комнату</button><div class="join"><input id="roomCode" maxlength="6" placeholder="КОД КОМНАТЫ"><button id="join">Войти</button><button id="watch" class="secondary">Зрителем</button></div></div>
+  <p class="hint">Для начала нужно 4–7 игроков. Поделитесь кодом комнаты с друзьями.</p>
+</section>
+<section id="game" class="hidden">
+  <div class="topbar"><div>КОМНАТА <b id="code"></b></div><div id="status">Ожидание игроков…</div><div class="top-actions"><button id="start" class="small hidden">Начать игру</button><button id="leave" class="small danger">Покинуть игру</button></div></div>
+  <div class="table-area"><div id="players" class="players"></div>
+    <div class="table"><div class="table-title">✦ САЛУН ✦</div><div class="deck-area"><div class="deck-stack"><span>КОЛОДА</span><b id="deckCount">0</b></div></div><div id="feed" class="feed"></div><div id="myArea" class="myarea"></div></div>
+  </div>
+  <div class="hand-wrap"><div class="hand-head"><span>ВАШИ КАРТЫ</span><span id="handCount"></span></div>
+    <div id="hand" class="hand"></div>
+    <div id="cardInfo" class="card-info">Нажмите на карту, чтобы прочитать описание. Оно доступно и во время чужого хода.</div><div id="reactionBox" class="reaction hidden"></div><div id="discardBox" class="discard-box hidden"></div>
+    <div class="controls"><label>Цель<select id="target"><option value="">Выберите игрока…</option></select></label><div class="confirm-actions"><button id="confirm" disabled>Подтвердить ход</button><button id="cancel" class="secondary" disabled>Отмена</button><button id="discardSelected" class="secondary" disabled>Сбросить карту</button><button id="endTurn" class="secondary">Завершить ход →</button></div></div>
+  </div>
+</section>
+<div id="toast" class="toast"></div>
+<footer>Неофициальная браузерная версия, вдохновлённая классической BANG!</footer>
+</main><script src="/socket.io/socket.io.js"></script><script src="app.js"></script></body></html>
