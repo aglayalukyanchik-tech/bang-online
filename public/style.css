@@ -45,3 +45,24 @@
 .card-info .description-steps ul{padding-left:17px}
 
 .modal-card #modalBody{line-height:1.6}
+
+/* v5: players sit closer to the central felt; readable action list and interactive card selection */
+@media(min-width:701px){
+ .table{width:min(42%,650px)}
+ .player{width:clamp(145px,17%,190px)}
+}
+.feed{display:block;text-align:left}
+.action-list{margin:0;padding:0 0 0 20px;list-style:disc}
+.action-list li{padding:3px 2px;border-bottom:1px solid #d5bd8b55;line-height:1.45;overflow-wrap:anywhere}
+.action-list li:last-child{border-bottom:0}
+.kit-options{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.kit-card{flex:0 0 92px}
+.panic-back,.panic-table{cursor:pointer;padding:3px}
+.panic-back:hover,.panic-table:hover{outline:3px solid #e5b34e;transform:translateY(-5px)}
+.missing-card{padding:8px 10px;background:#f4d8c8;border:1px solid #a52b20;border-radius:4px;color:#7e1d17;font-weight:800}
+.alert-card .success{background:#d6edc6;color:#244b20}
+@media(max-width:700px){.action-list{padding-left:17px}.action-list li{padding:2px 0}.kit-card{flex-basis:76px}.transfer-panel{padding:16px 10px}.transfer-cards{gap:5px}}
+
+.alert-card strong{cursor:pointer}
+
+.alert-card.success{background:linear-gradient(145deg,#46743a,#244a2a);border-color:#d6edc6;color:#f1ffe8}.alert-card.success strong{background:#e5f4d8;color:#244b20}
