@@ -292,3 +292,35 @@
  .players .player .status-chip{font-size:9px!important;white-space:normal!important}
  .players .player .connection{font-size:8px!important}
 }
+
+/* v14: compact personal panel aligned to the left; character ability opens on click. */
+.myarea{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:6px!important;text-align:left!important;padding:8px 10px!important;}
+.my-personal-info{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;max-width:100%;text-align:left;}
+.my-role-label{width:fit-content!important;margin:0!important;padding:3px 7px!important;text-align:left!important;}
+.my-personal-vitals{font-size:11px!important;line-height:1.25!important;margin:0!important;}
+.my-character{width:auto!important;max-width:100%;padding:4px 8px!important;margin:0!important;text-align:left!important;font-size:11px!important;}
+.my-weapon-range{font-size:10px;color:#59351d;font-weight:700;}
+.my-table-status{display:flex!important;justify-content:flex-start!important;align-items:center!important;align-self:stretch!important;gap:5px!important;margin:0!important;padding-top:5px!important;text-align:left!important;}
+.my-table-status>b{width:auto!important;flex:0 0 auto;font-size:10px!important;}
+.my-table-status .chip-muted{font-size:10px;}
+@media(max-width:700px){
+ .myarea{align-items:flex-start!important;gap:5px!important;padding:7px 8px!important;}
+ .my-personal-info{align-items:flex-start!important;gap:3px!important;}
+ .my-role-label{font-size:10px!important;padding:3px 6px!important;}
+ .my-personal-vitals{font-size:10px!important;}
+ .my-character{font-size:10px!important;padding:4px 6px!important;}
+ .my-weapon-range{font-size:9px!important;}
+ .my-table-status{justify-content:flex-start!important;}
+  }
+
+/* v15: compact, left-aligned personal information; character ability stays behind the click. */
+.myarea{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:5px!important;text-align:left!important;padding:7px 9px!important;margin:0 0 9px!important;}
+.my-personal-info{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:5px 9px!important;width:100%!important;max-width:100%!important;text-align:left!important;}
+.my-role-label{margin:0!important;padding:3px 6px!important;font-size:10px!important;}
+.my-personal-vitals{margin:0!important;font-size:10px!important;line-height:1.2!important;}
+.my-character{width:auto!important;max-width:100%!important;margin:0!important;padding:3px 7px!important;font-size:10px!important;text-align:left!important;}
+.my-weapon-range{font-size:10px!important;line-height:1.2!important;color:#59351d!important;font-weight:700!important;}
+.my-table-status{display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;align-self:stretch!important;gap:4px!important;margin:0!important;padding-top:5px!important;text-align:left!important;}
+.my-table-status>b{width:auto!important;flex:0 0 auto!important;font-size:9px!important;}
+.my-table-status .status-chip{font-size:9px!important;padding:3px 5px!important;}
+@media(max-width:700px){.myarea{max-height:none!important;overflow:visible!important}.my-personal-info{gap:4px 7px!important}.my-role-label{font-size:9px!important}.my-personal-vitals,.my-weapon-range{font-size:9px!important}.my-character{font-size:9px!important;padding:3px 6px!important}.my-table-status>b,.my-table-status .status-chip{font-size:8px!important}}
