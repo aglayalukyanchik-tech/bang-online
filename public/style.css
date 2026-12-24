@@ -142,3 +142,63 @@
  .action-list li{font-size:9px;}
 }
 .lobby-story{max-width:680px;margin:12px auto 16px;padding:12px 14px;background:#ead4a8;border:1px solid #8a5c32;border-radius:6px;color:#422817;line-height:1.55;text-align:left;}
+
+/* Визуальное обновление: приветственный блок и более собранное игровое поле. */
+.panel{max-width:720px;padding:20px;margin:22px auto 28px}
+.lobby-hero{position:relative;min-height:230px;margin:-2px -2px 16px;overflow:hidden;border:3px solid #54331d;border-radius:5px;background:#3a2115 url('cowboy-welcome.webp') center 38%/cover no-repeat;box-shadow:inset 0 -90px 70px #170d08b8}
+.lobby-hero-shade{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:18px 22px 14px;background:linear-gradient(180deg,#170d0800 25%,#170d087d 68%,#170d08d9 100%);color:#f7e6c6;text-shadow:1px 2px 4px #160b06}
+.lobby-hero h1{font:clamp(23px,4vw,32px) Rye,serif;margin:0 0 8px;color:#ffe4b2}
+.lobby-story{max-width:620px;margin:0 auto!important;padding:0;background:none;border:0;color:#f8e6c5;text-align:center;line-height:1.45;font-size:13px}
+.lobby-invite{margin:8px 0 16px!important}
+/* На компьютере игровая зона занимает меньше высоты, сами карточки игроков не уменьшаются. */
+.table-area{width:min(100%,900px);height:760px;min-height:0;aspect-ratio:auto;margin:0 auto;}
+.player{width:clamp(145px,16%,180px);max-width:180px;min-height:126px;padding:8px 7px;}
+.table{width:47%;min-height:250px;max-height:38%;padding:14px 16px;}
+/* Телефон: та же круговая рассадка, карточки сохраняют читаемый размер, стол крупнее. */
+@media(max-width:700px){
+ .panel{padding:12px;margin:12px auto 20px}
+ .lobby-hero{min-height:220px;margin:0 0 12px;background-position:center 38%;}
+ .lobby-hero-shade{padding:14px 10px 12px}
+ .lobby-hero h1{font-size:23px;line-height:1.2}
+ .lobby-story{font-size:11px;line-height:1.35}
+ .lobby-invite{font-size:13px}
+ .table-area{display:block;width:100%;height:480px;min-height:0;aspect-ratio:auto;overflow:visible;margin:0 auto}
+ .players{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+ .player{position:absolute!important;width:clamp(96px,26vw,116px);max-width:116px;min-height:126px;padding:6px 5px;border-width:2px;}
+ .player .name{font-size:10px;line-height:1.15}
+ .player .role{font-size:9px;margin-top:2px}
+ .player .character-link{font-size:8px;padding:1px}
+ .player .hearts{font-size:13px;letter-spacing:0}
+ .player .hand-pips{font-size:9px;padding:1px 4px}
+ .player .status-chip{font-size:7px;line-height:1.1;padding:2px}
+ .player .connection{font-size:7px;margin-top:2px}
+ .player .kick{font-size:7px;padding:2px 3px}
+ .table{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56%;height:220px;min-height:220px;max-height:none;padding:9px 8px;border-width:4px;overflow:auto;}
+ .table-title{font-size:15px;letter-spacing:1px}
+ .feed{max-height:112px;min-height:82px;font-size:10px;line-height:1.35;padding:5px 6px}
+ .action-list{padding-left:15px}
+ .action-list li{font-size:10px;line-height:1.35;padding:2px 1px}
+ .myarea{font-size:9px;line-height:1.3}
+ .my-table-status{gap:2px;margin-top:3px;padding-top:3px}
+ .my-table-status>b{font-size:8px}
+ .my-table-status .status-chip{font-size:7px}
+ .deck-area{margin:4px 0}
+ .deck-stack{width:56px;height:68px;min-width:56px;font-size:8px}
+ .deck-stack b{font-size:16px}
+ .hand-wrap{padding:10px;margin-top:8px;border-width:4px}
+ .hand{gap:6px;min-height:126px}
+ .card{flex-basis:76px;height:112px;padding:5px}
+ .card .cardname{font-size:10px}
+ .card .card-art{font-size:34px}
+ .card .suit{font-size:19px}
+ .controls{gap:8px;align-items:stretch;flex-direction:column}
+ .confirm-actions{grid-template-columns:1fr 1fr;gap:6px}
+ .confirm-actions button{padding:9px 5px;font-size:11px}
+}
+@media(max-width:390px){
+ .table-area{height:460px}
+ .player{width:96px;min-height:124px}
+ .table{width:56%;height:210px;min-height:210px}
+ .feed{font-size:9px;max-height:96px}
+ .action-list li{font-size:9px}
+}
