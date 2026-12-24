@@ -262,3 +262,33 @@
  .table-area{height:680px!important;min-height:680px!important;}
  .players .player{width:124px!important;min-width:124px!important;max-width:124px!important;}
 }
+
+/* v13: личная информация находится в нижней рабочей панели рядом с рукой и действиями. */
+.myarea{color:#392315;text-align:left;background:#dfc493;border:2px solid #78512d;border-radius:5px;padding:9px 10px;margin:0 0 12px;max-height:none;overflow:visible}
+.my-role-label{margin:0 0 6px 0}
+.my-character-card{max-width:none;margin:0 0 7px;padding:8px 10px}
+.my-personal-vitals{font-size:11px;font-weight:800;color:#59351d;margin-bottom:4px}
+.my-table-status{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px;padding-top:6px;border-top:1px solid #9a7445}
+.my-table-status>b{width:100%;font-size:10px;color:#59351d}
+.lucky-revealed{align-items:stretch}
+.lucky-face,.single-check{position:relative;display:flex;flex:0 0 92px;min-height:120px;flex-direction:column;justify-content:space-between;align-items:center;padding:8px;border:3px solid #59371e;border-radius:7px;background:linear-gradient(145deg,#fff8e7,#dfc99e);color:#2c1b10;box-shadow:2px 4px 7px #0005}
+.lucky-face.success{border-color:#3e7835;box-shadow:0 0 0 3px #8fbd71}
+.lucky-face b{font-size:9px;text-align:center}
+.single-check{margin:10px auto}
+@media(max-width:700px){
+ .myarea{font-size:12px!important;line-height:1.35!important;max-height:none!important;margin:0 0 10px!important;padding:8px!important;overflow:visible!important}
+ .my-role-label{font-size:12px!important;padding:5px 7px!important;margin-bottom:5px!important}
+ .my-character-card{padding:7px 8px!important;margin:0 0 6px!important}
+ .my-character-card p{font-size:11px!important;line-height:1.35!important;margin:3px 0!important}
+ .my-character-card .character-link{font-size:12px!important}
+ .my-personal-vitals{font-size:10px!important}
+ .my-table-status{display:flex!important;max-height:none!important;overflow:visible!important;gap:4px!important}
+ .my-table-status>b{font-size:10px!important}
+ .my-table-status .status-chip{font-size:9px!important;padding:3px 5px!important}
+ .players .player .name{font-size:12px!important}
+ .players .player .role{font-size:10px!important}
+ .players .player .character-link{font-size:10px!important}
+ .players .player .hearts{font-size:15px!important}
+ .players .player .status-chip{font-size:9px!important;white-space:normal!important}
+ .players .player .connection{font-size:8px!important}
+}
