@@ -25,6 +25,8 @@ const roleCounts = {
 };
 const cardLabelsRu = {'BANG!':'БЭНГ!','Missed!':'Промах!','Beer':'Пиво','Saloon':'Салун','Duel':'Дуэль','Gatling':'Гатлинг','Indians!':'Индейцы!','Panic!':'Паника!','Cat Balou':'Кот Балу','Stagecoach':'Дилижанс','Wells Fargo':'Уэллс Фарго','Barrel':'Бочка','Mustang':'Мустанг','Scope':'Прицел','Dynamite':'Динамит','Jail':'Тюрьма'};
 function cardLabel(name) { return cardLabelsRu[name] || name; }
+const roleLabelsRu = { Sheriff: 'Шерифом', Deputy: 'помощником Шерифа', Outlaw: 'бандитом', Renegade: 'Ренегатом' };
+function roleLabel(role) { return roleLabelsRu[role] || 'неизвестная роль'; }
 const weapons = ['Schofield','Remington','Rev. Carabine','Winchester','Volcanic'];
 const weaponRanges = {Schofield:2, Remington:3, 'Rev. Carabine':4, Winchester:5, Volcanic:1};
 
@@ -125,6 +127,7 @@ function eliminate(room, player, killer) {
     io.to(vulture.id).emit('playerAlert', { title: 'ВЫ ЗАБИРАЕТЕ КАРТЫ!', message: `Игрок ${player.name} выбыл. Вы забираете все его карты с руки и со стола.`, sticky: false, success: true });
   } else room.discard.push(...dropped);
   log(room, `${player.name} потерял(а) последнюю жизнь и умер(ла).`);
+  log(room, `РОЛЬ РАСКРЫТА: ${player.name} оказался(ась) ${roleLabel(player.role)}.`);
   io.to(player.id).emit('playerAlert', { title: 'ВЫ УМЕРЛИ', message: 'Вы выбыли из игры. Ваша роль раскрыта.', sticky: false });
   if (killer?.alive && killer.role === 'Sheriff' && player.role === 'Outlaw') {
     io.to(killer.id).emit('playerAlert', { title: 'БАНДИТ ПОЙМАН!', message: `Поздравляем! Вы убили бандита ${player.name} и раскрыли его роль перед всеми.`, sticky: false, success: true });
@@ -401,7 +404,7 @@ function sendRoom(room) {
     let reaction = null;
     if (q?.type === 'group' && q.targets.includes(player) && q.responses[player.id] === undefined) reaction = { type: q.attackType, attackerName: q.attackerName, cardName: q.cardName };
     else if (q && ['bang','duel','save'].includes(q.type) && q.targets?.[q.index] === player) reaction = { type: q.type, attackerName: q.attackerName, cardName: q.cardName };
-    else if (q && ['jailCheck','dynamiteCheck','barrelCheck'].includes(q.type) && q.playerId === player.id) reaction = { type: q.type, cardName: q.type === 'jailCheck' ? 'Jail' : q.type === 'dynamiteCheck' ? 'Dynamite' : 'Barrel', checkCard:q.checkCard||null, checkOptions:q.checkOptions||null, stage:q.stage||'draw' };
+    else if (q && ['jailCheck','dynamiteCheck','barrelCheck'].includes(q.type) && q.playerId === player.id) reaction = { type: q.type, cardName: q.type === 'jailCheck' ? 'Jail' : q.type === 'dynamiteCheck' ? 'Dynamite' : 'Barrel', checkCard:q.checkCard||null, checkOther:q.checkOther||null, checkSuccess:!!q.checkSuccess, checkOptions:q.checkOptions||null, stage:q.stage||'draw' };
     else if (q?.type === 'kit' && q.playerId === player.id) reaction = { type: 'kit', cards: q.cards };
         else if (q?.type === 'turnResult' && q.playerId === player.id) reaction = { type: 'turnResult', title: q.title, message: q.message, success: q.success };
     else if (q?.type === 'jesse' && q.playerId === player.id) reaction = { type: 'jesse', targets: room.players.filter(p => p.alive && p.connected !== false && !p.spectator && p.id !== player.id).map(p => ({id:p.id,name:p.name,handCount:p.hand.length,statuses:p.table.map(c=>cardLabel(c.name)),weapon:p.table.find(c=>weapons.includes(c.name))?.name||'Кольт .45'})) };
@@ -642,6 +645,7 @@ io.on('connection', socket => {
       });
       if (valid.length) {
         q.checkCard = valid[0];
+        q.checkSuccess = true;
         q.checkOther = options.find(c => c.id !== valid[0].id) || null;
         q.stage = 'reveal';
         log(room, `${player.name} (Лаки Дюк) выбирает успешную карту из двух открытых.`);
@@ -660,7 +664,7 @@ io.on('connection', socket => {
     const room=rooms.get(code), player=room&&findPlayer(room,socket.id), q=room?.pending;
     if(!room||!player||!q||q.playerId!==player.id||!Array.isArray(q.checkOptions)) return fail(socket,'Сейчас нельзя выбирать карту проверки.');
     const chosen=q.checkOptions.find(c=>c.id===cardId); if(!chosen) return fail(socket,'Выберите одну из открытых карт.');
-    q.checkCard=chosen; q.checkOther=q.checkOptions.find(c=>c.id!==cardId)||null; q.checkOptions=null; q.stage='reveal'; sendRoom(room);
+    q.checkCard=chosen; q.checkOther=q.checkOptions.find(c=>c.id!==cardId)||null; q.checkSuccess=false; q.checkOptions=null; q.stage='reveal'; sendRoom(room);
   });
   socket.on('continueTurnCheck', ({ code } = {}) => {
     const room=rooms.get(code), player=room&&findPlayer(room,socket.id), q=room?.pending;
