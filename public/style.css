@@ -223,7 +223,7 @@
 @media(max-width:700px){
  .table-area{display:block!important;position:relative!important;width:100%!important;height:840px!important;min-height:840px!important;aspect-ratio:auto!important;overflow:visible!important;margin:0 auto!important}
  .players{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;pointer-events:none}
- .players .player{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);display:block!important;width:130px!important;max-width:130px!important;min-width:130px!important;min-height:126px!important;padding:7px 6px!important;box-sizing:border-box!important;z-index:3}
+ .players .player{position:absolute!important;transform:translate(-50%,-50%)!important;display:block!important;width:130px!important;max-width:130px!important;min-width:130px!important;min-height:126px!important;padding:7px 6px!important;box-sizing:border-box!important;z-index:3}
  .players .player .name{font-size:11px!important;line-height:1.15}
  .players .player .role{font-size:9px!important}
  .players .player .hearts{font-size:14px!important}
@@ -245,3 +245,5 @@
  .players .player{width:130px!important;min-width:130px!important;max-width:130px!important}
  .table-area>.table{width:56%!important;height:220px!important;min-height:220px!important;max-height:220px!important}
 }
+
+/* v11 fix: left/top are set per player by app.js; do not pin every seat to 50%/50%. */
