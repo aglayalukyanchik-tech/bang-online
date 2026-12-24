@@ -202,3 +202,46 @@
  .feed{font-size:9px;max-height:96px}
  .action-list li{font-size:9px}
 }
+
+/* v10: мобильная версия — единое круглое игровое поле, без сетки и линейного списка. */
+.role-intro{position:fixed;inset:0;z-index:100;background:#090705ed;display:flex;align-items:center;justify-content:center;padding:18px}
+.role-intro-card{width:min(480px,94vw);padding:26px 22px;background:linear-gradient(145deg,#f3e2bd,#c9a66c);border:5px solid #58351e;border-radius:9px;box-shadow:0 18px 60px #000d;text-align:center;color:#2a170d}
+.role-intro-kicker{font:12px Rye,serif;letter-spacing:3px;color:#8a321f}
+.role-intro-card h2{font:clamp(23px,6vw,32px) Rye,serif;margin:14px 0}
+.role-intro-card p{font-size:15px;line-height:1.6;margin:0 0 20px}
+.role-intro-card button{min-width:190px;padding:12px 18px}
+.my-role-label{font:700 13px Rye,serif;letter-spacing:1px;color:#ffe4ad;background:#5b2b1d;border:1px solid #e4b46a;padding:5px 8px;margin:0 auto 6px;width:fit-content}
+.my-character-card{background:#ead3a5;border:2px solid #714522;padding:7px 9px;margin:4px auto;max-width:96%;color:#392315}
+.my-character-card p{font-size:11px;line-height:1.35;margin:3px 0}
+.my-character-card .character-link{font-weight:800}
+.jesse-overlay{background:#17100deF;color:#f8e6c5;border:2px solid #d5a45e;padding:12px;border-radius:7px}
+.jesse-overlay>button{width:100%;margin:7px 0 10px}
+.jesse-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.jesse-target{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;padding:9px;background:#ead3a5;color:#392315;border:2px solid #916333;min-width:0}
+.jesse-target span{font-size:10px;line-height:1.25;overflow-wrap:anywhere}
+.jesse-target:disabled{opacity:.45}
+@media(max-width:700px){
+ .table-area{display:block!important;position:relative!important;width:100%!important;height:840px!important;min-height:840px!important;aspect-ratio:auto!important;overflow:visible!important;margin:0 auto!important}
+ .players{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;pointer-events:none}
+ .players .player{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);display:block!important;width:130px!important;max-width:130px!important;min-width:130px!important;min-height:126px!important;padding:7px 6px!important;box-sizing:border-box!important;z-index:3}
+ .players .player .name{font-size:11px!important;line-height:1.15}
+ .players .player .role{font-size:9px!important}
+ .players .player .hearts{font-size:14px!important}
+ .players .player .status-chip{font-size:8px!important}
+ .table-area>.table{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:56%!important;min-width:0!important;height:220px!important;min-height:220px!important;max-height:220px!important;padding:8px 6px!important;box-sizing:border-box!important;z-index:1!important;overflow:hidden!important}
+ .table-title{font-size:14px!important}
+ .feed{max-height:78px!important;min-height:65px!important;font-size:9px!important;line-height:1.25!important}
+ .action-list li{font-size:9px!important;line-height:1.25!important}
+ .myarea{font-size:9px!important;line-height:1.25!important;max-height:65px;overflow:auto}
+ .my-role-label{font-size:9px;padding:3px 5px;margin-bottom:3px}
+ .my-character-card{padding:3px 5px;margin:2px auto}
+ .my-character-card p{font-size:8px;margin:1px 0}
+ .my-character-card .character-link{font-size:9px}
+ .my-table-status{display:none}
+ .jesse-targets{grid-template-columns:1fr}
+}
+@media(max-width:390px){
+ .table-area{height:840px!important;min-height:840px!important}
+ .players .player{width:130px!important;min-width:130px!important;max-width:130px!important}
+ .table-area>.table{width:56%!important;height:220px!important;min-height:220px!important;max-height:220px!important}
+}
