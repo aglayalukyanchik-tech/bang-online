@@ -14,7 +14,7 @@ const suits = ['♠', '♥', '♦', '♣'];
 const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
 const characters = [
   'Барт Кэссиди','Блэк Джек','Каламити Джанет','Эль Гринго','Джесси Джонс',
-  'Журдонне','Кит Карлсон','Лаки Дюк','Пол Регрет','Педро Рамирес',
+  'Журдонне','Кит Карлсон','Лаки Дюк','Пол Регрет',
   'Роуз Дулан','Сид Кетчум','Слэб Киллер','Сьюзи Лафайет','Вэлчер Сэм','Вилли Кид'
 ];
 const roleCounts = {
@@ -121,7 +121,8 @@ function eliminate(room, player, killer) {
   const vulture = living(room).find(p => p.character === 'Вэлчер Сэм');
   if (vulture) {
     vulture.hand.push(...dropped);
-    log(room, `${vulture.name} забирает карты выбывшего игрока (способность Вэлчера Сэма).`);
+    log(room, `${vulture.name} забирает карты выбывшего игрока ${player.name} (способность Вэлчера Сэма).`);
+    io.to(vulture.id).emit('playerAlert', { title: 'ВЫ ЗАБИРАЕТЕ КАРТЫ!', message: `Игрок ${player.name} выбыл. Вы забираете все его карты с руки и со стола.`, sticky: false, success: true });
   } else room.discard.push(...dropped);
   log(room, `${player.name} потерял(а) последнюю жизнь и умер(ла).`);
   io.to(player.id).emit('playerAlert', { title: 'ВЫ УМЕРЛИ', message: 'Вы выбыли из игры. Ваша роль раскрыта.', sticky: false });
@@ -144,7 +145,8 @@ function beginReaction(room, type, attacker, targets, cardName) {
   const activeTargets = targets.filter(p => p.alive && !p.spectator);
   activeTargets.forEach(target => {
     const hasBarrel = type === 'bang' && (target.table.some(c => c.name === 'Barrel') || target.character === 'Журдонне');
-    io.to(target.id).emit('playerAlert', { title: 'На вас напали!', message: `${attacker.name} использует карту «${cardLabel(cardName)}».${hasBarrel ? ' Но вы можете спастись, пройдя проверку Бочки.' : ''}`, cardName, sticky: true });
+    const slabText = type === 'bang' && attacker.character === 'Слэб Киллер' ? ' Способность Слэба Киллера: чтобы увернуться, нужны ДВЕ карты «Промах!».' : '';
+    io.to(target.id).emit('playerAlert', { title: 'На вас напали!', message: `${attacker.name} использует карту «${cardLabel(cardName)}».${slabText}${hasBarrel ? ' Но вы можете спастись, пройдя проверку Бочки.' : ''}`, cardName, sticky: true });
   });
   if (type === 'gatling' || type === 'indians') {
     room.pending = { type: 'group', attackType: type, attackerName: attacker.name, sourceId: attacker.id,
@@ -282,11 +284,6 @@ function startGame(room) {
 }
 function beginTurnDraw(room, player) {
   if (!player?.alive || player.spectator || player.connected === false || room.winner) { nextTurn(room); return; }
-  if (player.character === 'Педро Рамирес') {
-    room.pending = { type: 'pedro', playerId: player.id };
-    log(room, `${player.name} (Педро Рамирес) выбирает: взять первую карту из сброса или из колоды.`);
-    return;
-  }
   if (player.character === 'Джесси Джонс') {
     room.pending = { type: 'jesse', playerId: player.id };
     log(room, `${player.name} (Джесси Джонс) выбирает игрока, у которого возьмёт первую карту.`);
@@ -406,9 +403,8 @@ function sendRoom(room) {
     else if (q && ['bang','duel','save'].includes(q.type) && q.targets?.[q.index] === player) reaction = { type: q.type, attackerName: q.attackerName, cardName: q.cardName };
     else if (q && ['jailCheck','dynamiteCheck','barrelCheck'].includes(q.type) && q.playerId === player.id) reaction = { type: q.type, cardName: q.type === 'jailCheck' ? 'Jail' : q.type === 'dynamiteCheck' ? 'Dynamite' : 'Barrel', checkCard:q.checkCard||null, checkOptions:q.checkOptions||null, stage:q.stage||'draw' };
     else if (q?.type === 'kit' && q.playerId === player.id) reaction = { type: 'kit', cards: q.cards };
-    else if (q?.type === 'pedro' && q.playerId === player.id) reaction = { type: 'pedro', discardTop: room.discard.at(-1) || null };
-    else if (q?.type === 'turnResult' && q.playerId === player.id) reaction = { type: 'turnResult', title: q.title, message: q.message, success: q.success };
-    else if (q?.type === 'jesse' && q.playerId === player.id) reaction = { type: 'jesse', targets: room.players.filter(p => p.alive && p.connected !== false && !p.spectator && p.id !== player.id).map(p => ({id:p.id,name:p.name,handCount:p.hand.length})) };
+        else if (q?.type === 'turnResult' && q.playerId === player.id) reaction = { type: 'turnResult', title: q.title, message: q.message, success: q.success };
+    else if (q?.type === 'jesse' && q.playerId === player.id) reaction = { type: 'jesse', targets: room.players.filter(p => p.alive && p.connected !== false && !p.spectator && p.id !== player.id).map(p => ({id:p.id,name:p.name,handCount:p.hand.length,statuses:p.table.map(c=>cardLabel(c.name)),weapon:p.table.find(c=>weapons.includes(c.name))?.name||'Кольт .45'})) };
     else if (q?.type === 'panicPick' && q.actorId === player.id) reaction = { type: 'panicPick', cardName:q.cardName, targetName: findPlayer(room,q.targetId)?.name || 'Игрок' };
     const transfer = room.transferEvent && (room.transferEvent.fromId === player.id || room.transferEvent.toId === player.id) ? {
       id: room.transferEvent.id, viewer: room.transferEvent.fromId === player.id ? 'from' : 'to',
@@ -556,10 +552,11 @@ io.on('connection', socket => {
     player.drawPending = Math.max(0, count - 1);
     if (player.character === 'Блэк Джек') {
       if (player.drawStage === 1 && cards[0]) {
-        log(room, `${player.name} (Блэк Джек) показывает вторую карту: ${cards[0].suit} ${cards[0].rank}.`);
+        log(room, `${player.name} (Блэк Джек) открывает всем вторую карту: ${cards[0].name} — ${cards[0].rank} ${cards[0].suit}.`);
         if (['♥','♦'].includes(cards[0].suit)) {
           player.drawPending += 1;
-          log(room, `${player.name} (Блэк Джек) открывает красную карту и берёт ещё одну карту.`);
+          log(room, `${player.name} (Блэк Джек) открыл красную карту и может взять ещё одну карту.`);
+          io.to(player.id).emit('playerAlert', { title: 'КРАСНАЯ КАРТА!', message: `Вторая карта — ${cards[0].rank} ${cards[0].suit}. Вы можете взять ещё одну карту из колоды.`, sticky: false, success: true });
         }
       }
       player.drawStage = (player.drawStage || 0) + 1;
@@ -581,22 +578,9 @@ io.on('connection', socket => {
     log(room, `${player.name} (Кит Карлсон) выбрал две карты; третья возвращена наверх колоды.`);
     sendRoom(room);
   });
-  socket.on('pedroChoose', ({ code, source } = {}) => {
-    const room = rooms.get(code), player = room && findPlayer(room, socket.id), q = room?.pending;
-    if (!room || !player || q?.type !== 'pedro' || q.playerId !== player.id) return fail(socket, 'Сейчас способность Педро Рамиреса недоступна.');
-    if (source === 'discard' && room.discard.length) {
-      player.hand.push(room.discard.pop());
-      log(room, `${player.name} (Педро Рамирес) берёт верхнюю карту сброса.`);
-    } else {
-      const card = draw(room, 1)[0]; if (card) player.hand.push(card);
-      log(room, `${player.name} (Педро Рамирес) берёт первую карту из колоды.`);
-    }
-    room.pending = null; player.drawPending = 1; player.drawStage = 0;
-    sendRoom(room);
-  });
   socket.on('sidHeal', ({ code, cardIds } = {}) => {
     const room = rooms.get(code), player = room && findPlayer(room, socket.id);
-    if (!room || !player || !player.alive || player.character !== 'Сид Кетчум' || room.players[room.turn] !== player || room.pending) return fail(socket, 'Сейчас способность Сида Кетчума недоступна.');
+    if (!room || !player || !player.alive || player.character !== 'Сид Кетчум' || room.pending || room.winner) return fail(socket, 'Сейчас способность Сида Кетчума недоступна.');
     if (player.hp >= player.maxHp) return fail(socket, 'У вас полное здоровье.');
     const ids = [...new Set(Array.isArray(cardIds) ? cardIds : [])];
     if (ids.length !== 2 || ids.some(id => !player.hand.some(c => c.id === id))) return fail(socket, 'Выберите ровно две карты с руки.');
@@ -611,6 +595,7 @@ io.on('connection', socket => {
     if (!targetId) { room.pending = null; player.drawPending = 2; log(room, `${player.name} (Джесси Джонс) не нашёл карт на чужих руках и берёт обе карты из колоды.`); sendRoom(room); return; }
     if (!target || target === player || !target.alive || target.connected === false || !target.hand.length) return fail(socket, 'У выбранного игрока нет доступных карт на руке.');
     const index = Math.floor(Math.random() * target.hand.length), [stolen] = target.hand.splice(index, 1);
+    triggerSuzy(room, target);
     player.hand.push(stolen);
     room.pending = null;
     player.drawPending = 1;
@@ -639,6 +624,7 @@ io.on('connection', socket => {
     room.pending = null; room.transferEvent = null;
     const method = q.cardName === 'Cat Balou' ? 'Кота Балу' : 'Паники';
     if (q.cardName === 'Cat Balou') room.discard.push(chosen); else player.hand.push(chosen);
+    if (!chosenFromTable) triggerSuzy(room, target);
     log(room, `${player.name} использует ${method}: ${target.name} теряет карту «${cardLabel(chosen.name)}»${chosenFromTable ? ' со стола' : ' с руки'}.`);
     io.to(target.id).emit('playerAlert', { title: 'ВЫ ПОТЕРЯЛИ КАРТУ!', message: q.cardName === 'Cat Balou' ? `У вас забрали карту «${cardLabel(chosen.name)}»${chosenFromTable ? ' со стола' : ' с руки'}.` : `У вас забрали карту «${cardLabel(chosen.name)}» с помощью Паники.`, sticky: false });
     sendRoom(room);
@@ -649,8 +635,20 @@ io.on('connection', socket => {
     if (q.checkCard || q.checkOptions) return fail(socket, 'Сначала завершите выбор открытой карты проверки.');
     if (player.character === 'Лаки Дюк') {
       const options = draw(room,2);
-      q.checkOptions = options.length ? options : [{id:crypto.randomUUID(),name:'Пусто',suit:'—',rank:'—'}];
-      q.stage = 'choose';
+      const valid = options.filter(c => {
+        if (q.type === 'jailCheck' || q.type === 'barrelCheck') return c.suit === '♥';
+        if (q.type === 'dynamiteCheck') return !(c.suit === '♠' && ['2','3','4','5','6','7','8','9'].includes(c.rank));
+        return false;
+      });
+      if (valid.length) {
+        q.checkCard = valid[0];
+        q.checkOther = options.find(c => c.id !== valid[0].id) || null;
+        q.stage = 'reveal';
+        log(room, `${player.name} (Лаки Дюк) выбирает успешную карту из двух открытых.`);
+      } else {
+        q.checkOptions = options.length ? options : [{id:crypto.randomUUID(),name:'Пусто',suit:'—',rank:'—'}];
+        q.stage = 'choose';
+      }
     } else {
       const check = draw(room,1)[0];
       q.checkCard = check || {id:crypto.randomUUID(),name:'Пусто',suit:'—',rank:'—'};
@@ -809,6 +807,7 @@ io.on('connection', socket => {
     if (index < 0) return fail(socket, 'Выберите карту из руки.');
     const [card] = player.hand.splice(index, 1);
     room.discard.push(card);
+    triggerSuzy(room, player);
     player.discardLocked = false;
     log(room, `${player.name} сбрасывает карту ${card.name} и до конца своего хода больше не может играть карты.`);
     sendRoom(room);
